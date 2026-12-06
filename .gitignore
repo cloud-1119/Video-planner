@@ -1,0 +1,5 @@
+# Spectra app data
+.spectra/
+node_modules/
+dist/
+save/

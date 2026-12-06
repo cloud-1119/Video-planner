@@ -1,0 +1,264 @@
+import { addTrack, createFromTemplate, deleteClip, deleteTrack, importMdFiles, renameTrack } from '../app/storyboardCommands';
+import { refreshClipInfo } from '../app/projectCommands';
+import { installLeaveGuard } from '../app/leaveGuard';
+import { saveAll } from '../app/saveShortcut';
+import { attachClipInteractions } from './clipInteractions';
+import type { AppStore } from '../app/store';
+import { loadAudio, loadExistingAudio } from '../app/audioCommands';
+import { decodeWithWebAudio } from '../audio/decode';
+import { paintWaveform } from '../audio/peaks';
+import { createPlayer } from '../audio/player';
+import { drawnLength } from '../timeline/ops';
+import { createEditorPanel } from './editorPanel';
+import { isTextField } from './keys';
+import { createVoiceInput } from './voiceInput';
+import { formatTime } from './timeFormat';
+import { createTimeline, type Timeline } from './timeline';
+
+export interface AppView {
+  el: HTMLElement;
+  store: AppStore;
+  /** True when the project is unsaved or the editor holds unsaved edits. */
+  isDirty(): boolean;
+  timeline: Timeline;
+  destroy(): void;
+}
+
+function button(label: string, action: string, onClick: () => void, cls = ''): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.className = `btn ${cls}`.trim();
+  b.dataset.action = action;
+  b.textContent = label;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+export interface AppActions {
+  onNewProject(): void;
+  onOpenProject(): void;
+  /** Present when a recent project can be reopened. */
+  onReopen?: () => void;
+  /** Asks the user for a folder and moves a draft into it. Resolves true when saved. */
+  saveDraft(): Promise<boolean>;
+}
+
+export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions): AppView {
+  root.innerHTML = '';
+  const el = document.createElement('div');
+  el.className = 'shell';
+
+  // --- toolbar ---
+  const toolbar = document.createElement('header');
+  toolbar.className = 'toolbar';
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'toolbar__title';
+  const titleText = document.createElement('span');
+  titleText.className = 'toolbar__name';
+  const unsaved = document.createElement('span');
+  unsaved.className = 'toolbar__unsaved';
+  unsaved.textContent = '● 未儲存';
+  const draftTag = document.createElement('span');
+  draftTag.className = 'toolbar__unsaved toolbar__draft';
+  draftTag.textContent = '草稿（尚未存到資料夾）';
+  titleWrap.append(titleText, unsaved, draftTag);
+
+  const mdInput = document.createElement('input');
+  mdInput.type = 'file';
+  mdInput.accept = '.md';
+  mdInput.multiple = true;
+  mdInput.hidden = true;
+  mdInput.addEventListener('change', async () => {
+    const files = [...(mdInput.files ?? [])];
+    mdInput.value = '';
+    await importMdFiles(store, files);
+  });
+
+  const audioInput = document.createElement('input');
+  audioInput.type = 'file';
+  audioInput.accept = 'audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac';
+  audioInput.hidden = true;
+  audioInput.addEventListener('change', () => {
+    const f = audioInput.files?.[0];
+    audioInput.value = '';
+    if (f) void setAudio(f);
+  });
+
+  const player = createPlayer(store);
+  const editorEl = document.createElement('aside');
+  editorEl.className = 'editor-panel';
+  const editor = createEditorPanel(store, editorEl);
+  const voice = createVoiceInput({
+    win: window,
+    getField: () => editor.activeField(),
+    onInserted: () => editor.syncFromFields(),
+    onError: (m) => store.notify(m),
+    interimEl: editorEl.querySelector<HTMLElement>('[data-role="interim"]')!,
+  });
+  editor.bar.prepend(voice.button, voice.select);
+  function openClip(clipId: string) {
+    const info = store.state.clipInfo[clipId];
+    const clip = store.state.project.clips.find((c) => c.id === clipId);
+    if (info?.missing && clip) {
+      store.notify(`檔案遺失：${clip.mdPath}`);
+      return;
+    }
+    void editor.open(clipId);
+  }
+  async function setAudio(file: File) {
+    if (await loadAudio(store, file, decodeWithWebAudio)) {
+      const saved = store.state.project.audio;
+      player.load(saved ? await store.storage.getFile(saved.path) : null);
+    }
+  }
+
+  const actionBar = document.createElement('div');
+  actionBar.className = 'toolbar__actions';
+  const saveEverything = async () => {
+    if (store.draft && !(await actions.saveDraft())) return;
+    await saveAll(store, editor);
+  };
+  actionBar.append(
+    button('新建專案', 'new-project', () => actions.onNewProject()),
+    button('開啟專案', 'open-project', () => actions.onOpenProject()),
+    ...(actions.onReopen ? [button('重新開啟最近專案', 'reopen', () => actions.onReopen!())] : []),
+    button('存檔', 'save', () => void saveEverything(), 'btn--primary'),
+    button('開啟音訊', 'open-audio', () => audioInput.click()),
+    button('開啟分鏡檔', 'open-md', () => mdInput.click()),
+    button('新建分鏡', 'new-storyboard', () => void createFromTemplate(store)),
+    button('新增軌道', 'add-track', () => addTrack(store)),
+    mdInput,
+    audioInput,
+  );
+  toolbar.append(titleWrap, actionBar);
+
+  // --- body ---
+  const body = document.createElement('div');
+  body.className = 'shell__body';
+  const left = document.createElement('div');
+  left.className = 'shell__left';
+
+  const timeline = createTimeline(store, {
+    seek: (t) => player.seek(t),
+    paintAudio: (ctx, w, h, scrollLeft, pps) => {
+      const dur = store.state.project.audio?.duration;
+      if (store.peaks && dur) paintWaveform(ctx, w, h, scrollLeft, pps, store.peaks, dur, '#8B5CF6');
+    },
+    afterRender: (api) => {
+      attachClipInteractions(api, store, { openClip });
+      const lane = api.content.querySelector<HTMLElement>('[data-role="audio-lane"]');
+      if (!lane) return;
+      lane.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        lane.classList.add('lane--drop');
+      });
+      lane.addEventListener('dragleave', () => lane.classList.remove('lane--drop'));
+      lane.addEventListener('drop', (e) => {
+        e.preventDefault();
+        lane.classList.remove('lane--drop');
+        const f = e.dataTransfer?.files?.[0];
+        if (f) void setAudio(f);
+      });
+    },
+    confirmDeleteTrack: () => window.confirm('此軌道上的分鏡方塊會一併移除（.md 檔案會保留）。確定刪除？'),
+    promptTrackName: (current) => window.prompt('軌道名稱', current),
+    addTrack: () => addTrack(store),
+    deleteTrack: async (id) => {
+      const ids = store.state.project.clips.filter((c) => c.trackId === id).map((c) => c.id);
+      if (!(await editor.guardRemoval(ids))) return;
+      deleteTrack(store, id, () => window.confirm('此軌道上的分鏡方塊會一併移除（.md 檔案會保留）。確定刪除？'));
+    },
+    renameTrack: (id, name) => renameTrack(store, id, name),
+  });
+
+  const transport = document.createElement('footer');
+  transport.className = 'transport';
+  const playBtn = document.createElement('button');
+  playBtn.className = 'btn transport__play';
+  playBtn.dataset.action = 'play';
+  playBtn.addEventListener('click', () => player.toggle());
+  const timeEl = document.createElement('div');
+  timeEl.className = 'transport__time';
+  const zoomEl = document.createElement('div');
+  zoomEl.className = 'transport__zoom';
+  transport.append(playBtn, timeEl, zoomEl);
+  left.append(timeline.el, transport);
+
+  body.append(left, editorEl);
+
+  // --- message toast ---
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.hidden = true;
+  toast.addEventListener('click', () => store.notify(null));
+
+  el.append(toolbar, body, toast);
+  root.append(el);
+
+  function refresh() {
+    const s = store.state;
+    titleText.textContent = s.project.title;
+    unsaved.hidden = !s.unsaved || store.draft;
+    draftTag.hidden = !store.draft;
+    document.title = `${s.unsaved ? '● ' : ''}${s.project.title} — MV Planner`;
+    const total = s.project.audio?.duration ?? drawnLength(null, s.project.clips);
+    playBtn.textContent = player.playing ? '❚❚ 暫停' : '▶ 播放';
+    playBtn.disabled = !s.project.audio;
+    timeEl.innerHTML = '';
+    timeEl.append(formatTime(s.playhead) + ' ');
+    const totalEl = document.createElement('span');
+    totalEl.textContent = '/ ' + formatTime(total);
+    timeEl.append(totalEl);
+    zoomEl.textContent = `ZOOM ${Math.round(s.pixelsPerSecond)} px/s`;
+    toast.hidden = !s.message;
+    toast.textContent = s.message ?? '';
+  }
+  const unsubscribe = store.subscribe(refresh);
+  refresh();
+  timeline.render();
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.code === 'Space' && !isTextField(e.target)) {
+      e.preventDefault();
+      player.toggle();
+    }
+  };
+  const onDelete = async (e: KeyboardEvent) => {
+    const id = store.state.selectedClipId;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !isTextField(e.target) && id) {
+      e.preventDefault();
+      if (await editor.guardRemoval([id])) deleteClip(store, id);
+    }
+  };
+  const onFocus = () => void refreshClipInfo(store);
+  const onSave = (e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      void saveEverything();
+    }
+  };
+  const removeLeaveGuard = installLeaveGuard(window, () => store.state.unsaved || editor.isDirty());
+  document.addEventListener('keydown', onKey);
+  document.addEventListener('keydown', onDelete);
+  document.addEventListener('keydown', onSave);
+  window.addEventListener('focus', onFocus);
+
+  void loadExistingAudio(store, decodeWithWebAudio).then((file) => player.load(file));
+
+  return {
+    el,
+    store,
+    isDirty: () => store.state.unsaved || editor.isDirty(),
+    timeline,
+    destroy: () => {
+      unsubscribe();
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onDelete);
+      document.removeEventListener('keydown', onSave);
+      removeLeaveGuard();
+      window.removeEventListener('focus', onFocus);
+      player.destroy();
+      editor.destroy();
+      timeline.destroy();
+    },
+  };
+}

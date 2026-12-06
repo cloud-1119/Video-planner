@@ -1,0 +1,169 @@
+## Purpose
+
+The project workspace capability organizes all planning data for one music video in a single project folder on disk, so that the planner and AI coding agents such as Claude Code or Codex can read the same files. It covers starting the tool straight into the timeline, keeping unsaved work as a draft, and creating, opening, saving and reopening project folders.
+
+## ADDED Requirements
+
+### Requirement: Standalone HTML delivery
+
+The tool SHALL be delivered as one self-contained HTML file, `MV-Planner.html`, produced by `npm run build`, that works when opened directly from disk (`file://`) without a server. The file SHALL contain all scripts, styles and fonts inline and SHALL NOT reference any external script, stylesheet or font URL.
+
+#### Scenario: Open the HTML file from disk
+
+- **WHEN** the user double-clicks `MV-Planner.html` and it opens in Chrome
+- **THEN** the timeline screen appears without any server running
+
+#### Scenario: Build output is self-contained
+
+- **WHEN** `npm run build` finishes
+- **THEN** `MV-Planner.html` exists in the project root and contains no `<script src=`, `<link href=` or `url(` reference to another file
+
+### Requirement: Open directly to the timeline
+
+On startup the system SHALL show the timeline screen with no separate start screen. WHEN a remembered project folder exists and the browser already grants read-write access to it without a prompt, the system SHALL open that project. Otherwise the system SHALL open a draft project titled `未命名 MV` with one empty storyboard track `分鏡 1`, held in memory, and the title bar SHALL show `草稿（尚未存到資料夾）`. A draft SHALL accept every timeline and editor operation (audio, clips, tracks, editing) before it is saved.
+
+#### Scenario: First launch
+
+- **WHEN** the tool starts and no project folder is remembered
+- **THEN** the timeline shows one empty track `分鏡 1`, the title is `未命名 MV`, and the title bar shows `草稿（尚未存到資料夾）`
+
+#### Scenario: Launch with a remembered project that still has access
+
+- **WHEN** the tool starts, a project folder is remembered and its permission state is `granted`
+- **THEN** that project opens directly with its saved state and no permission prompt appears
+
+#### Scenario: Launch when the browser would need to prompt
+
+- **WHEN** the tool starts, a project folder is remembered and its permission state is `prompt`
+- **THEN** no prompt appears and a draft project opens
+
+##### Example: startup outcomes
+
+| Remembered folder | Permission state | Folder content | Result |
+| --- | --- | --- | --- |
+| none | — | — | draft |
+| yes | `granted` | valid project | that project opens |
+| yes | `prompt` | valid project | draft |
+| yes | `granted` | no `project.mvplan.json` | draft |
+
+### Requirement: Browser support check
+
+The system SHALL check for the File System Access API (`showDirectoryPicker`). WHEN the API is missing, the timeline and draft SHALL still open, and saving, "new project" and "open project" SHALL show a message containing `需要 Chrome 或 Edge 122 以上版本` instead of opening a folder picker.
+
+#### Scenario: Unsupported browser
+
+- **WHEN** the tool runs in a browser without `showDirectoryPicker` and the user presses save
+- **THEN** a message containing `需要 Chrome 或 Edge 122 以上版本` appears and the draft stays in memory
+
+### Requirement: Save a draft into a folder
+
+The first save of a draft (the save button or Ctrl+S) SHALL ask the user to pick a folder. The picked folder MUST be empty; otherwise the system SHALL show `資料夾必須為空`, write nothing, and keep the draft. On success the system SHALL copy every draft file (storyboards, audio, `templates/storyboard.md`) into the folder at the same relative paths, write `project.mvplan.json`, remember the folder, remove the draft marker, and continue to use that folder for later saves. WHEN the user cancels the picker, the draft SHALL stay unchanged.
+
+#### Scenario: First save of a draft
+
+- **WHEN** a draft holds `storyboards/intro.md` and `audio/song.wav`, the user presses save and picks an empty folder
+- **THEN** the folder contains `project.mvplan.json`, `storyboards/intro.md`, `audio/song.wav` and `templates/storyboard.md`, the draft marker disappears, and opening that folder later shows the same clips and audio
+
+#### Scenario: Draft saved into a non-empty folder
+
+- **WHEN** the user saves a draft into a folder that already contains `x.txt`
+- **THEN** the message `資料夾必須為空` appears, the folder still contains only `x.txt`, and the project remains a draft
+
+### Requirement: Create a project folder
+
+The toolbar SHALL offer "新建專案". It SHALL ask for a title, then for a folder; the picked folder MUST be empty, otherwise the system SHALL refuse with `資料夾必須為空`, create nothing, and keep the current project open. On success the system SHALL write `project.mvplan.json`, create the folders `storyboards/` and `audio/`, write the default storyboard template to `templates/storyboard.md`, remember the folder, and show the new project.
+
+#### Scenario: Create in an empty folder
+
+- **WHEN** the user chooses "新建專案", enters the title `夜行` and picks an empty folder named `my-song`
+- **THEN** the folder contains `project.mvplan.json`, `storyboards/`, `audio/` and `templates/storyboard.md`, and the timeline shows the project `夜行` with one empty storyboard track named `分鏡 1`
+
+#### Scenario: Create in a non-empty folder
+
+- **WHEN** the user picks a folder that already contains any file or folder
+- **THEN** the system shows `資料夾必須為空`, writes nothing, and the previous project stays open
+
+### Requirement: Switch projects with unsaved changes
+
+WHEN the current project is unsaved or the editor holds unsaved edits and the user chooses "新建專案", "開啟專案" or "重新開啟最近專案", the system SHALL ask `目前專案有尚未儲存的變更，確定離開？` and SHALL continue only after the user confirms.
+
+#### Scenario: Cancel leaving an unsaved project
+
+- **WHEN** the project is unsaved, the user chooses "開啟專案" and answers cancel
+- **THEN** no folder picker appears and the current project stays open with its changes
+
+### Requirement: Project file format
+
+The project file `project.mvplan.json` SHALL be UTF-8 JSON with the fields `version` (integer, currently `1`), `title` (string), `audio` (`null` or an object with `path` and `duration` in seconds), `tracks` (ordered array of `{ id, name }`) and `clips` (array of `{ id, trackId, mdPath, start, end }`). All paths SHALL be relative to the project folder and use `/` as separator. Times SHALL be seconds rounded to 3 decimal places.
+
+#### Scenario: Serialize a project
+
+- **WHEN** a project with one audio file, one track and one clip is saved
+- **THEN** the written JSON matches the example below
+
+##### Example: serialized project
+
+- **GIVEN** title `夜行`, audio `audio/song.mp3` of 222.5 s, track `t1` named `分鏡 1`, clip `c1` on `t1` from 12.4 s to 31 s pointing to `storyboards/S01.md`
+- **WHEN** the project is saved
+- **THEN** the file contains `{"version":1,"title":"夜行","audio":{"path":"audio/song.mp3","duration":222.5},"tracks":[{"id":"t1","name":"分鏡 1"}],"clips":[{"id":"c1","trackId":"t1","mdPath":"storyboards/S01.md","start":12.4,"end":31}]}` (whitespace aside)
+
+### Requirement: Open a project folder
+
+The toolbar SHALL offer "開啟專案", which opens a project from a folder the user picks that contains `project.mvplan.json`. WHEN the file is missing, is not valid JSON, has a `version` other than `1`, or fails field validation, the system SHALL show an error naming the problem and SHALL keep the current project open.
+
+#### Scenario: Open a valid project
+
+- **WHEN** the user picks a folder containing a valid `project.mvplan.json`
+- **THEN** the timeline shows its audio, tracks and clips at the stored times
+
+#### Scenario: Reject an invalid project file
+
+- **WHEN** the picked folder's `project.mvplan.json` is invalid
+- **THEN** the system shows the error and the previous project stays open
+
+##### Example: validation failures
+
+| Project file content | Error shown |
+| --- | --- |
+| file absent | `找不到 project.mvplan.json` |
+| `{not json` | `專案檔不是有效的 JSON` |
+| `{"version":2,...}` | `不支援的專案版本：2` |
+| clip with `start` 10, `end` 8 | `分鏡 c1 的時間區間無效` |
+| clip whose `trackId` is not in `tracks` | `分鏡 c1 指向不存在的軌道` |
+
+### Requirement: Missing storyboard files on open
+
+WHEN a clip's `mdPath` file does not exist while opening a project, the system SHALL still open the project and SHALL mark that clip as missing. A missing clip SHALL NOT open the editor, and it SHALL remain deletable.
+
+#### Scenario: Storyboard file deleted outside the tool
+
+- **WHEN** `storyboards/S02.md` was deleted and the project is opened
+- **THEN** clip S02 appears with the missing marking, double-clicking it shows `檔案遺失：storyboards/S02.md`, and the Delete key removes it
+
+### Requirement: Save project and unsaved state
+
+The system SHALL track whether the project has changes not yet written to `project.mvplan.json`. Any change to tracks, clips or audio SHALL mark the project unsaved, and the title bar SHALL show an unsaved marker (a draft shows the draft marker instead). Pressing the save button or Ctrl+S SHALL write the project file and clear the marker. WHEN the project is unsaved or the editor holds unsaved edits and the user closes or reloads the tab, the system SHALL trigger the browser's leave-page confirmation.
+
+#### Scenario: Save clears the unsaved marker
+
+- **WHEN** the user moves a clip and then presses Ctrl+S
+- **THEN** `project.mvplan.json` contains the new clip times and the unsaved marker disappears
+
+#### Scenario: Leaving with unsaved changes
+
+- **WHEN** the project is unsaved and the user closes the tab
+- **THEN** the browser shows its leave-page confirmation
+
+### Requirement: Reopen the recent project
+
+The system SHALL remember the folder of the last opened, created or first-saved project between sessions. WHEN a folder is remembered, the toolbar SHALL offer "重新開啟最近專案", which SHALL request folder permission again WHEN the browser requires it; WHEN permission is denied or the folder no longer holds a valid project, the system SHALL show a message (`資料夾權限被拒絕` or the validation error) and keep the current project open.
+
+#### Scenario: Reopen after restarting the browser
+
+- **WHEN** the user restarts the browser, the tool opens a draft, the user clicks "重新開啟最近專案" and grants permission
+- **THEN** the last project opens with its saved state
+
+#### Scenario: Permission denied on reopen
+
+- **WHEN** the user clicks "重新開啟最近專案" and denies permission
+- **THEN** the message `資料夾權限被拒絕` appears and the current project stays open
