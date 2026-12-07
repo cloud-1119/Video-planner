@@ -134,6 +134,11 @@ body {
 .clip__brackets::before, .clip__brackets::after { content: ''; position: absolute; width: 10px; height: 10px; border: 2px solid var(--obsidian); }
 .clip__brackets::before { top: 0; left: 0; border-right: 0; border-bottom: 0; }
 .clip__brackets::after { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+.clip-hover {
+  position: fixed; z-index: 60; pointer-events: none; white-space: nowrap;
+  padding: 6px 10px; background: #151A24; color: #F3F4F6; border: 1px solid #374151; border-radius: 4px;
+  font-size: 12px; line-height: 1.6; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
 .clip--selected { background: #34d399; }
 .clip--selected .clip__brackets { display: block; }
 .clip--missing {

@@ -2,6 +2,7 @@ import { addTrack, createFromTemplate, deleteClips, deleteTrack, importMdFiles, 
 import { refreshClipInfo } from '../app/projectCommands';
 import { installLeaveGuard } from '../app/leaveGuard';
 import { runExport, saveAndExport } from '../app/scriptCommands';
+import { attachClipHover } from './clipHover';
 import { attachClipInteractions } from './clipInteractions';
 import type { AppStore } from '../app/store';
 import { splitAtPlayhead } from '../app/clipOps';
@@ -181,6 +182,7 @@ export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions
     },
     renameTrack: (id, name) => renameTrack(store, id, name),
   });
+  const clipHover = attachClipHover(timeline, store);
 
   const transport = document.createElement('footer');
   transport.className = 'transport';
@@ -209,8 +211,10 @@ export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions
     if (chart) timelineScroll = { left: timeline.viewport.scrollLeft, top: timeline.viewport.scrollTop };
     timeline.el.hidden = chart;
     transport.hidden = chart;
-    if (chart) flowchart.show();
-    else {
+    if (chart) {
+      clipHover.hide();
+      flowchart.show();
+    } else {
       flowchart.hide();
       timeline.render();
       timeline.viewport.scrollLeft = timelineScroll.left;
@@ -344,6 +348,7 @@ export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions
       window.removeEventListener('keyup', onAltRelease);
       player.destroy();
       editor.destroy();
+      clipHover.destroy();
       timeline.destroy();
       flowchart.destroy();
     },

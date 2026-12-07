@@ -48,6 +48,21 @@ describe('timeline rendering', () => {
     expect(clip.querySelector('.clip__label')!.textContent).toBe('S01 要素');
   });
 
+  // spectra-scenario: storyboard-tracks / No native tooltip
+  it('gives clips no native tooltip, whether the file is there or missing', async () => {
+    const r = await createProject(new MemoryStorage(), 't');
+    if (!r.ok) throw new Error(r.error);
+    const tl = createTimeline(r.store, hooks());
+    tl.render();
+    await createFromTemplate(r.store, { trackId: r.store.state.project.tracks[0].id, start: 0 });
+    const clip = () => tl.content.querySelector('.clip')!;
+    expect(clip().hasAttribute('title')).toBe(false);
+    const id = r.store.state.project.clips[0].id;
+    r.store.patch({ clipInfo: { [id]: { label: 'S01', missing: true, summary: { scene: null, effect: null, transition: null } } } });
+    expect(clip().classList.contains('clip--missing')).toBe(true);
+    expect(clip().hasAttribute('title')).toBe(false);
+  });
+
   it('timeline width follows pixels per second and the 180 s default length', async () => {
     const r = await createProject(new MemoryStorage(), 't');
     if (!r.ok) throw new Error(r.error);

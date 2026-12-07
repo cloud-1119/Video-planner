@@ -1,7 +1,7 @@
 import { parseMd } from '../md/frontmatter';
 import { clipLabel } from '../md/label';
 import { scriptOrder } from '../model/order';
-import type { Project } from '../model/project';
+import type { Clip, Project } from '../model/project';
 import { splitSections, type Section } from '../script/sections';
 import { formatTime } from '../ui/timeFormat';
 
@@ -55,6 +55,11 @@ export function nodeLines(clip: { start: number; end: number }, info: NodeInfo):
   return [...head, ...summaries];
 }
 
+/** Node lines of a clip, with the file name standing in until its file has been read. */
+export function clipNodeLines(clip: Clip, info: NodeInfo | undefined): string[] {
+  return nodeLines(clip, info ?? { label: clip.mdPath.split('/').pop()!.replace(/\.md$/i, ''), missing: false, summary: NO_SUMMARY });
+}
+
 export interface FlowNode {
   clipId: string;
   /** Script order number, from 1. */
@@ -78,9 +83,8 @@ export function buildFlowchart(project: Project, info: Record<string, NodeInfo |
   scriptOrder(project).forEach((clip, i) => {
     const lane = lanes.findIndex((l) => l.trackId === clip.trackId);
     if (lane < 0) return;
-    // Not read yet (just added): show the file name until the next refresh.
-    const own = info[clip.id] ?? { label: clip.mdPath.split('/').pop()!.replace(/\.md$/i, ''), missing: false, summary: NO_SUMMARY };
-    const node = { clipId: clip.id, index: i + 1, column: i + 1, lane: lane + 1, lines: nodeLines(clip, own), missing: own.missing };
+    const own = info[clip.id];
+    const node = { clipId: clip.id, index: i + 1, column: i + 1, lane: lane + 1, lines: clipNodeLines(clip, own), missing: own?.missing ?? false };
     const previous = lanes[lane].nodes.at(-1);
     if (previous) edges.push([previous.index, node.index]);
     lanes[lane].nodes.push(node);

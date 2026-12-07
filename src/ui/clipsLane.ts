@@ -29,6 +29,5 @@ export function renderClipEl(clip: Clip, info: ClipRuntime | undefined, selected
   edgeR.className = 'clip__edge clip__edge--r';
   edgeR.dataset.edge = 'end';
   el.append(num, label, time, brackets, edgeL, edgeR);
-  el.title = info?.missing ? `檔案遺失：${clip.mdPath}` : clip.mdPath;
   return el;
 }
