@@ -393,91 +393,48 @@ tests:
 ---
 ### Requirement: Move a clip
 
-Dragging a clip's body SHALL move it in time and, when dragged vertically onto another storyboard track, to that track. The clip's length SHALL stay unchanged. WHEN the target position would overlap a neighbour, the clip SHALL stop against that neighbour's edge; WHEN the target track has no gap long enough for the clip near the pointer, the clip SHALL stay on its original track. The clip SHALL stay within 0 and the timeline length.
+Dragging a clip's body SHALL move it in time and, when dragged vertically onto another storyboard track, to that track. The clip's length SHALL stay unchanged. WHEN the target position would overlap a neighbour, the clip SHALL stop against that neighbour's edge; WHEN the target track has no gap long enough for the clip near the pointer, the clip SHALL stay on its original track. The clip SHALL stay within 0 and the timeline length. WHEN the dragged clip is one of several selected clips, all selected clips SHALL move by the same time offset and track offset, and the group SHALL stop as a whole when any member cannot move further; WHEN the track offset cannot be applied to every member, the group SHALL stay on its original tracks.
 
 #### Scenario: Move stops at a neighbour
 
 - **WHEN** clips A 0–10 s and B 20–30 s share a track and the user drags B left by 15 s
 - **THEN** B spans 10–20 s
 
+#### Scenario: Group stops together
+
+- **WHEN** track 1 holds A 0–5 s and B 20–25 s, track 2 holds C 20–25 s, B and C are selected, and the user drags C left by 18 s
+- **THEN** B spans 5–10 s and C spans 5–10 s
+
 
 <!-- @trace
-source: 01-storyboard-timeline-core
-updated: 2026-12-06
+source: timeline-shortcuts
+updated: 2026-12-07
 code:
   - MV-Planner.html
   - docs/manual-checklist.md
-  - index.html
-  - package.json
-  - scripts/check-single-file.mjs
-  - src/app/audioCommands.ts
-  - src/app/draft.ts
-  - src/app/editorCommands.ts
-  - src/app/leaveGuard.ts
-  - src/app/projectCommands.ts
-  - src/app/projectSwitch.ts
-  - src/app/recentProject.ts
-  - src/app/saveShortcut.ts
-  - src/app/startup.ts
+  - src/app/clipOps.ts
   - src/app/store.ts
   - src/app/storyboardCommands.ts
-  - src/app/support.ts
-  - src/audio/decode.ts
-  - src/audio/peaks.ts
-  - src/audio/player.ts
-  - src/main.ts
-  - src/md/frontmatter.ts
-  - src/md/label.ts
-  - src/md/naming.ts
-  - src/md/template.ts
-  - src/model/id.ts
-  - src/model/project.ts
-  - src/storage/fsAccessStorage.ts
-  - src/storage/memoryStorage.ts
-  - src/storage/storage.ts
   - src/timeline/ops.ts
   - src/ui/app.ts
   - src/ui/clipDrag.ts
   - src/ui/clipInteractions.ts
-  - src/ui/clipsLane.ts
-  - src/ui/dialog.ts
-  - src/ui/editorPanel.ts
+  - src/ui/flowchartView.ts
   - src/ui/keys.ts
-  - src/ui/startScreen.ts
+  - src/ui/marquee.ts
+  - src/ui/settingsDialog.ts
   - src/ui/theme.css
-  - src/ui/timeFormat.ts
   - src/ui/timeline.ts
-  - src/ui/voiceInput.ts
-  - src/ui/zoom.ts
-  - tsconfig.json
-  - vite.config.ts
 tests:
-  - scripts/check-single-file.test.ts
-  - src/app/audioCommands.test.ts
-  - src/app/draft.test.ts
-  - src/app/editorCommands.test.ts
-  - src/app/leaveGuard.test.ts
-  - src/app/projectCommands.test.ts
-  - src/app/projectSwitch.test.ts
-  - src/app/recentProject.test.ts
-  - src/app/refreshLabels.test.ts
-  - src/app/saveShortcut.test.ts
-  - src/app/startup.test.ts
+  - src/app/clipOps.test.ts
+  - src/app/history.test.ts
   - src/app/storyboardCommands.test.ts
-  - src/app/support.test.ts
-  - src/audio/peaks.test.ts
-  - src/audio/player.test.ts
-  - src/md/md.test.ts
-  - src/model/project.test.ts
-  - src/storage/memoryStorage.test.ts
   - src/timeline/ops.test.ts
+  - src/ui/appShortcuts.test.ts
   - src/ui/clipDrag.test.ts
-  - src/ui/keys.test.ts
-  - src/ui/startScreen.test.ts
-  - src/ui/timeFormat.test.ts
+  - src/ui/flowchartView.test.ts
+  - src/ui/marquee.test.ts
   - src/ui/timeline.test.ts
-  - src/ui/voiceInput.test.ts
-  - src/ui/zoom.test.ts
 -->
 
 ---
@@ -583,7 +540,7 @@ tests:
 ---
 ### Requirement: Snapping
 
-While moving or resizing, a moving edge SHALL snap to the playhead, to 0, and to the edges of other clips on any storyboard track, WHEN it comes within 8 screen pixels of them. Holding Alt during the drag SHALL disable snapping.
+While moving or resizing, a moving edge SHALL snap to the playhead, to 0, and to the edges of other clips on any storyboard track, WHEN it comes within 8 screen pixels of them. Holding Alt during a resize SHALL disable snapping. Pressing Alt after a move drag has started SHALL disable snapping while Alt is held. A copy drag SHALL always snap.
 
 #### Scenario: Snap to the playhead
 
@@ -597,172 +554,81 @@ While moving or resizing, a moving edge SHALL snap to the playhead, to 0, and to
 
 
 <!-- @trace
-source: 01-storyboard-timeline-core
-updated: 2026-12-06
+source: timeline-shortcuts
+updated: 2026-12-07
 code:
   - MV-Planner.html
   - docs/manual-checklist.md
-  - index.html
-  - package.json
-  - scripts/check-single-file.mjs
-  - src/app/audioCommands.ts
-  - src/app/draft.ts
-  - src/app/editorCommands.ts
-  - src/app/leaveGuard.ts
-  - src/app/projectCommands.ts
-  - src/app/projectSwitch.ts
-  - src/app/recentProject.ts
-  - src/app/saveShortcut.ts
-  - src/app/startup.ts
+  - src/app/clipOps.ts
   - src/app/store.ts
   - src/app/storyboardCommands.ts
-  - src/app/support.ts
-  - src/audio/decode.ts
-  - src/audio/peaks.ts
-  - src/audio/player.ts
-  - src/main.ts
-  - src/md/frontmatter.ts
-  - src/md/label.ts
-  - src/md/naming.ts
-  - src/md/template.ts
-  - src/model/id.ts
-  - src/model/project.ts
-  - src/storage/fsAccessStorage.ts
-  - src/storage/memoryStorage.ts
-  - src/storage/storage.ts
   - src/timeline/ops.ts
   - src/ui/app.ts
   - src/ui/clipDrag.ts
   - src/ui/clipInteractions.ts
-  - src/ui/clipsLane.ts
-  - src/ui/dialog.ts
-  - src/ui/editorPanel.ts
+  - src/ui/flowchartView.ts
   - src/ui/keys.ts
-  - src/ui/startScreen.ts
+  - src/ui/marquee.ts
+  - src/ui/settingsDialog.ts
   - src/ui/theme.css
-  - src/ui/timeFormat.ts
   - src/ui/timeline.ts
-  - src/ui/voiceInput.ts
-  - src/ui/zoom.ts
-  - tsconfig.json
-  - vite.config.ts
 tests:
-  - scripts/check-single-file.test.ts
-  - src/app/audioCommands.test.ts
-  - src/app/draft.test.ts
-  - src/app/editorCommands.test.ts
-  - src/app/leaveGuard.test.ts
-  - src/app/projectCommands.test.ts
-  - src/app/projectSwitch.test.ts
-  - src/app/recentProject.test.ts
-  - src/app/refreshLabels.test.ts
-  - src/app/saveShortcut.test.ts
-  - src/app/startup.test.ts
+  - src/app/clipOps.test.ts
+  - src/app/history.test.ts
   - src/app/storyboardCommands.test.ts
-  - src/app/support.test.ts
-  - src/audio/peaks.test.ts
-  - src/audio/player.test.ts
-  - src/md/md.test.ts
-  - src/model/project.test.ts
-  - src/storage/memoryStorage.test.ts
   - src/timeline/ops.test.ts
+  - src/ui/appShortcuts.test.ts
   - src/ui/clipDrag.test.ts
-  - src/ui/keys.test.ts
-  - src/ui/startScreen.test.ts
-  - src/ui/timeFormat.test.ts
+  - src/ui/flowchartView.test.ts
+  - src/ui/marquee.test.ts
   - src/ui/timeline.test.ts
-  - src/ui/voiceInput.test.ts
-  - src/ui/zoom.test.ts
 -->
 
 ---
 ### Requirement: Select and delete clips
 
-Clicking a clip SHALL select it. Pressing Delete or Backspace (WHEN focus is not in a text field) SHALL remove the selected clip from the project and SHALL leave its `.md` file on disk.
+Clicking a clip SHALL select only that clip. Ctrl + click SHALL add an unselected clip to the selection or remove a selected one. Pressing Delete or Backspace (WHEN focus is not in a text field) SHALL remove all selected clips from the project and SHALL leave their `.md` files on disk.
 
 #### Scenario: Delete keeps the file
 
 - **WHEN** clip S02 is selected and the user presses Delete
 - **THEN** the clip leaves the timeline and `storyboards/S02.md` still exists
 
+#### Scenario: Ctrl click toggles
+
+- **WHEN** S01 is selected and the user Ctrl + clicks S02, then Ctrl + clicks S01
+- **THEN** only S02 is selected
+
 
 <!-- @trace
-source: 01-storyboard-timeline-core
-updated: 2026-12-06
+source: timeline-shortcuts
+updated: 2026-12-07
 code:
   - MV-Planner.html
   - docs/manual-checklist.md
-  - index.html
-  - package.json
-  - scripts/check-single-file.mjs
-  - src/app/audioCommands.ts
-  - src/app/draft.ts
-  - src/app/editorCommands.ts
-  - src/app/leaveGuard.ts
-  - src/app/projectCommands.ts
-  - src/app/projectSwitch.ts
-  - src/app/recentProject.ts
-  - src/app/saveShortcut.ts
-  - src/app/startup.ts
+  - src/app/clipOps.ts
   - src/app/store.ts
   - src/app/storyboardCommands.ts
-  - src/app/support.ts
-  - src/audio/decode.ts
-  - src/audio/peaks.ts
-  - src/audio/player.ts
-  - src/main.ts
-  - src/md/frontmatter.ts
-  - src/md/label.ts
-  - src/md/naming.ts
-  - src/md/template.ts
-  - src/model/id.ts
-  - src/model/project.ts
-  - src/storage/fsAccessStorage.ts
-  - src/storage/memoryStorage.ts
-  - src/storage/storage.ts
   - src/timeline/ops.ts
   - src/ui/app.ts
   - src/ui/clipDrag.ts
   - src/ui/clipInteractions.ts
-  - src/ui/clipsLane.ts
-  - src/ui/dialog.ts
-  - src/ui/editorPanel.ts
+  - src/ui/flowchartView.ts
   - src/ui/keys.ts
-  - src/ui/startScreen.ts
+  - src/ui/marquee.ts
+  - src/ui/settingsDialog.ts
   - src/ui/theme.css
-  - src/ui/timeFormat.ts
   - src/ui/timeline.ts
-  - src/ui/voiceInput.ts
-  - src/ui/zoom.ts
-  - tsconfig.json
-  - vite.config.ts
 tests:
-  - scripts/check-single-file.test.ts
-  - src/app/audioCommands.test.ts
-  - src/app/draft.test.ts
-  - src/app/editorCommands.test.ts
-  - src/app/leaveGuard.test.ts
-  - src/app/projectCommands.test.ts
-  - src/app/projectSwitch.test.ts
-  - src/app/recentProject.test.ts
-  - src/app/refreshLabels.test.ts
-  - src/app/saveShortcut.test.ts
-  - src/app/startup.test.ts
+  - src/app/clipOps.test.ts
+  - src/app/history.test.ts
   - src/app/storyboardCommands.test.ts
-  - src/app/support.test.ts
-  - src/audio/peaks.test.ts
-  - src/audio/player.test.ts
-  - src/md/md.test.ts
-  - src/model/project.test.ts
-  - src/storage/memoryStorage.test.ts
   - src/timeline/ops.test.ts
+  - src/ui/appShortcuts.test.ts
   - src/ui/clipDrag.test.ts
-  - src/ui/keys.test.ts
-  - src/ui/startScreen.test.ts
-  - src/ui/timeFormat.test.ts
+  - src/ui/flowchartView.test.ts
+  - src/ui/marquee.test.ts
   - src/ui/timeline.test.ts
-  - src/ui/voiceInput.test.ts
-  - src/ui/zoom.test.ts
 -->
 
 ---
@@ -852,4 +718,139 @@ tests:
   - src/ui/timeline.test.ts
   - src/ui/voiceInput.test.ts
   - src/ui/zoom.test.ts
+-->
+
+---
+### Requirement: Marquee selection
+
+Dragging with the left button from an empty part of a storyboard track SHALL draw a rectangle and select every clip it touches, across tracks, replacing the previous selection. Clicking an empty part of a storyboard track SHALL clear the selection. Dragging on the ruler SHALL still move the playhead.
+
+#### Scenario: Select across tracks
+
+- **WHEN** the user drags a rectangle from empty space over S01 on track 1 and S02 on track 2
+- **THEN** S01 and S02 are selected
+
+
+<!-- @trace
+source: timeline-shortcuts
+updated: 2026-12-07
+code:
+  - MV-Planner.html
+  - docs/manual-checklist.md
+  - src/app/clipOps.ts
+  - src/app/store.ts
+  - src/app/storyboardCommands.ts
+  - src/timeline/ops.ts
+  - src/ui/app.ts
+  - src/ui/clipDrag.ts
+  - src/ui/clipInteractions.ts
+  - src/ui/flowchartView.ts
+  - src/ui/keys.ts
+  - src/ui/marquee.ts
+  - src/ui/settingsDialog.ts
+  - src/ui/theme.css
+  - src/ui/timeline.ts
+tests:
+  - src/app/clipOps.test.ts
+  - src/app/history.test.ts
+  - src/app/storyboardCommands.test.ts
+  - src/timeline/ops.test.ts
+  - src/ui/appShortcuts.test.ts
+  - src/ui/clipDrag.test.ts
+  - src/ui/flowchartView.test.ts
+  - src/ui/marquee.test.ts
+  - src/ui/timeline.test.ts
+-->
+
+---
+### Requirement: Split clips at the playhead
+
+Ctrl+K on the timeline tab SHALL split at the playhead the selected clips under it, or, with no selection, every clip under it. The first part SHALL keep the original `.md`; the second part SHALL use a new `storyboards/S<NN>.md` with the next free number, copying the original content and setting its `id` when it has one. Unsaved editor edits of a clip being split SHALL be saved first. A clip SHALL NOT be split when either part would be shorter than 0.5 s, with the message `切開後長度不足 0.5 秒`. WHEN no clip is eligible because none is under the playhead, the system SHALL show `播放頭下沒有可切開的分鏡`.
+
+#### Scenario: Split one clip
+
+- **WHEN** S01 spans 10–20 s, S02.md does not exist, the playhead is at 14 s and the user presses Ctrl+K
+- **THEN** S01 spans 10–14 s, a clip using `storyboards/S02.md` spans 14–20 s, and S02 has the content of S01 with `id: S02`
+
+#### Scenario: Too close to an edge
+
+- **WHEN** a clip spans 10–20 s and the playhead is at 10.2 s
+- **THEN** the clip is not split and `切開後長度不足 0.5 秒` is shown
+
+
+<!-- @trace
+source: timeline-shortcuts
+updated: 2026-12-07
+code:
+  - MV-Planner.html
+  - docs/manual-checklist.md
+  - src/app/clipOps.ts
+  - src/app/store.ts
+  - src/app/storyboardCommands.ts
+  - src/timeline/ops.ts
+  - src/ui/app.ts
+  - src/ui/clipDrag.ts
+  - src/ui/clipInteractions.ts
+  - src/ui/flowchartView.ts
+  - src/ui/keys.ts
+  - src/ui/marquee.ts
+  - src/ui/settingsDialog.ts
+  - src/ui/theme.css
+  - src/ui/timeline.ts
+tests:
+  - src/app/clipOps.test.ts
+  - src/app/history.test.ts
+  - src/app/storyboardCommands.test.ts
+  - src/timeline/ops.test.ts
+  - src/ui/appShortcuts.test.ts
+  - src/ui/clipDrag.test.ts
+  - src/ui/flowchartView.test.ts
+  - src/ui/marquee.test.ts
+  - src/ui/timeline.test.ts
+-->
+
+---
+### Requirement: Copy clips by Alt drag
+
+Holding Alt when pressing on a clip body and dragging SHALL leave the original in place and show a copy that follows the pointer, including onto other tracks. When the pressed clip is part of a multiple selection, the whole selection SHALL be copied with the same offsets. On release the system SHALL create each copy with a new `storyboards/S<NN>.md` holding the source content, and select the copies. No file SHALL be written before release. WHEN any copy would overlap a clip or leave the range from 0 to the timeline length, the system SHALL create nothing and show `此位置空間不足`.
+
+#### Scenario: Copy to free space
+
+- **WHEN** S01 spans 0–5 s and the user Alt drags it to start at 10 s
+- **THEN** S01 stays at 0–5 s and a copy using a new file spans 10–15 s
+
+#### Scenario: Drop on an occupied range
+
+- **WHEN** the user releases the copy overlapping another clip
+- **THEN** no clip and no file is created and `此位置空間不足` is shown
+
+<!-- @trace
+source: timeline-shortcuts
+updated: 2026-12-07
+code:
+  - MV-Planner.html
+  - docs/manual-checklist.md
+  - src/app/clipOps.ts
+  - src/app/store.ts
+  - src/app/storyboardCommands.ts
+  - src/timeline/ops.ts
+  - src/ui/app.ts
+  - src/ui/clipDrag.ts
+  - src/ui/clipInteractions.ts
+  - src/ui/flowchartView.ts
+  - src/ui/keys.ts
+  - src/ui/marquee.ts
+  - src/ui/settingsDialog.ts
+  - src/ui/theme.css
+  - src/ui/timeline.ts
+tests:
+  - src/app/clipOps.test.ts
+  - src/app/history.test.ts
+  - src/app/storyboardCommands.test.ts
+  - src/timeline/ops.test.ts
+  - src/ui/appShortcuts.test.ts
+  - src/ui/clipDrag.test.ts
+  - src/ui/flowchartView.test.ts
+  - src/ui/marquee.test.ts
+  - src/ui/timeline.test.ts
 -->

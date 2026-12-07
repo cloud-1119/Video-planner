@@ -1,16 +1,17 @@
-import { addTrack, createFromTemplate, deleteClip, deleteTrack, importMdFiles, renameTrack } from '../app/storyboardCommands';
+import { addTrack, createFromTemplate, deleteClips, deleteTrack, importMdFiles, renameTrack } from '../app/storyboardCommands';
 import { refreshClipInfo } from '../app/projectCommands';
 import { installLeaveGuard } from '../app/leaveGuard';
 import { runExport, saveAndExport } from '../app/scriptCommands';
 import { attachClipInteractions } from './clipInteractions';
 import type { AppStore } from '../app/store';
-import { loadAudio, loadExistingAudio } from '../app/audioCommands';
+import { splitAtPlayhead } from '../app/clipOps';
+import { loadAudio, loadExistingAudio, setDecodedAudio } from '../app/audioCommands';
 import { decodeWithWebAudio } from '../audio/decode';
 import { paintWaveform } from '../audio/peaks';
 import { createPlayer } from '../audio/player';
 import { drawnLength } from '../timeline/ops';
 import { createEditorPanel } from './editorPanel';
-import { isTextField } from './keys';
+import { isTextField, onAltRelease } from './keys';
 import { createVoiceInput } from './voiceInput';
 import { runFlowchartExport } from '../app/flowchartCommands';
 import { rasterizeSvg } from './rasterize';
@@ -155,7 +156,7 @@ export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions
       if (store.peaks && dur) paintWaveform(ctx, w, h, scrollLeft, pps, store.peaks, dur, '#8B5CF6');
     },
     afterRender: (api) => {
-      attachClipInteractions(api, store, { openClip });
+      attachClipInteractions(api, store, { openClip, editor });
       const lane = api.content.querySelector<HTMLElement>('[data-role="audio-lane"]');
       if (!lane) return;
       lane.addEventListener('dragover', (e) => {
@@ -200,19 +201,20 @@ export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions
   const tabs = document.createElement('nav');
   tabs.className = 'tabs';
   tabs.setAttribute('role', 'tablist');
-  let timelineScroll = 0;
+  let timelineScroll = { left: 0, top: 0 };
   function showTab(tab: 'timeline' | 'flowchart') {
     const chart = tab === 'flowchart';
     if (chart === timeline.el.hidden) return;
     // A hidden viewport can lose its scroll position, so remember it.
-    if (chart) timelineScroll = timeline.viewport.scrollLeft;
+    if (chart) timelineScroll = { left: timeline.viewport.scrollLeft, top: timeline.viewport.scrollTop };
     timeline.el.hidden = chart;
     transport.hidden = chart;
     if (chart) flowchart.show();
     else {
       flowchart.hide();
       timeline.render();
-      timeline.viewport.scrollLeft = timelineScroll;
+      timeline.viewport.scrollLeft = timelineScroll.left;
+      timeline.viewport.scrollTop = timelineScroll.top;
     }
     for (const b of tabs.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === tab));
   }
@@ -268,11 +270,44 @@ export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions
     }
   };
   const onDelete = async (e: KeyboardEvent) => {
-    const id = store.state.selectedClipId;
-    if ((e.key === 'Delete' || e.key === 'Backspace') && !isTextField(e.target) && id) {
+    const ids = [...store.state.selectedClipIds];
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !isTextField(e.target) && ids.length) {
       e.preventDefault();
-      if (await editor.guardRemoval([id])) deleteClip(store, id);
+      if (await editor.guardRemoval(ids)) deleteClips(store, ids);
     }
+  };
+  let stepping = false;
+  async function stepHistory(direction: 'undo' | 'redo') {
+    const next = store.peek(direction);
+    if (!next || stepping) return;
+    stepping = true;
+    try {
+      const removed = store.state.project.clips.filter((c) => !next.clips.some((n) => n.id === c.id));
+      if (!(await editor.guardRemoval(removed.map((c) => c.id)))) return;
+      const audioPath = store.state.project.audio?.path ?? null;
+      store[direction]();
+      if ((store.state.project.audio?.path ?? null) !== audioPath) {
+        // dropped first, so a file that cannot be read leaves no waveform of the other audio
+        setDecodedAudio(store, null);
+        player.load(await loadExistingAudio(store, decodeWithWebAudio));
+      }
+      await refreshClipInfo(store);
+    } finally {
+      stepping = false;
+    }
+  }
+  const onHistory = (e: KeyboardEvent) => {
+    const key = e.key.toLowerCase();
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || (key !== 'z' && key !== 'y')) return;
+    if (isTextField(e.target) || document.querySelector('.modal')) return;
+    e.preventDefault();
+    void stepHistory(key === 'z' ? 'undo' : 'redo');
+  };
+  const onSplit = (e: KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k') return;
+    e.preventDefault(); // otherwise the browser focuses its search bar
+    if (e.repeat || timeline.el.hidden || isTextField(e.target) || document.querySelector('.modal')) return;
+    void splitAtPlayhead(store, editor);
   };
   const onFocus = () => void refreshClipInfo(store);
   const onSave = (e: KeyboardEvent) => {
@@ -285,7 +320,10 @@ export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions
   document.addEventListener('keydown', onKey);
   document.addEventListener('keydown', onDelete);
   document.addEventListener('keydown', onSave);
+  document.addEventListener('keydown', onHistory);
+  document.addEventListener('keydown', onSplit);
   window.addEventListener('focus', onFocus);
+  window.addEventListener('keyup', onAltRelease);
 
   void loadExistingAudio(store, decodeWithWebAudio).then((file) => player.load(file));
 
@@ -299,8 +337,11 @@ export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('keydown', onDelete);
       document.removeEventListener('keydown', onSave);
+      document.removeEventListener('keydown', onHistory);
+      document.removeEventListener('keydown', onSplit);
       removeLeaveGuard();
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('keyup', onAltRelease);
       player.destroy();
       editor.destroy();
       timeline.destroy();

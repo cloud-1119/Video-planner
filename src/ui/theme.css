@@ -110,6 +110,7 @@ body {
 .lane--drop { outline: 2px dashed var(--mint); outline-offset: -2px; }
 .row--audio .lane--drop { outline-color: var(--neon); }
 
+.marquee { position: absolute; z-index: 4; border: 1px dashed var(--code-text); background: rgba(243,244,246,0.12); pointer-events: none; }
 .playhead {
   position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; z-index: 8;
   background: var(--mint); pointer-events: none;
@@ -140,6 +141,8 @@ body {
   color: var(--code-text);
 }
 .clip--dragging { opacity: 0.85; background-image: radial-gradient(rgba(14,17,24,0.5) 1px, transparent 1.3px); background-size: 5px 5px; }
+.clip--ghost { opacity: 0.7; pointer-events: none; }
+.clip--blocked { outline: 2px dashed #ef4444; outline-offset: -4px; background-color: #7f1d1d; color: #fff; }
 .clip__edge { position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 2; }
 .clip__edge--l { left: 0; }
 .clip__edge--r { right: 0; }

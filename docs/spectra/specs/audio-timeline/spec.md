@@ -384,88 +384,45 @@ tests:
 ---
 ### Requirement: Zoom and scroll
 
-The system SHALL zoom the timeline horizontally with Ctrl + mouse wheel, keeping the time under the pointer fixed on screen, between 10 and 400 pixels per second. The system SHALL scroll horizontally with the mouse wheel and with the scrollbar. All tracks and the ruler SHALL share the same zoom and scroll position.
+The system SHALL zoom the timeline horizontally with Alt + mouse wheel, keeping the time under the pointer fixed on screen, between 10 and 400 pixels per second. The system SHALL scroll horizontally with the mouse wheel and with the scrollbar, and vertically with Ctrl + mouse wheel. Alt + wheel and Ctrl + wheel over the timeline SHALL NOT zoom the browser page. All tracks and the ruler SHALL share the same zoom and horizontal scroll position. Redrawing the timeline SHALL keep both scroll positions.
 
 #### Scenario: Zoom keeps the pointer time fixed
 
-- **WHEN** the pointer is over 60 s and the user zooms in with Ctrl + wheel
+- **WHEN** the pointer is over 60 s and the user zooms in with Alt + wheel
 - **THEN** the 60 s point stays under the pointer and the zoom level increases, capped at 400 pixels per second
 
+#### Scenario: Ctrl wheel scrolls vertically
+
+- **WHEN** the tracks are taller than the timeline area and the user turns the wheel down while holding Ctrl
+- **THEN** the timeline scrolls down and the zoom level does not change
+
 <!-- @trace
-source: 01-storyboard-timeline-core
-updated: 2026-12-06
+source: timeline-shortcuts
+updated: 2026-12-07
 code:
   - MV-Planner.html
   - docs/manual-checklist.md
-  - index.html
-  - package.json
-  - scripts/check-single-file.mjs
-  - src/app/audioCommands.ts
-  - src/app/draft.ts
-  - src/app/editorCommands.ts
-  - src/app/leaveGuard.ts
-  - src/app/projectCommands.ts
-  - src/app/projectSwitch.ts
-  - src/app/recentProject.ts
-  - src/app/saveShortcut.ts
-  - src/app/startup.ts
+  - src/app/clipOps.ts
   - src/app/store.ts
   - src/app/storyboardCommands.ts
-  - src/app/support.ts
-  - src/audio/decode.ts
-  - src/audio/peaks.ts
-  - src/audio/player.ts
-  - src/main.ts
-  - src/md/frontmatter.ts
-  - src/md/label.ts
-  - src/md/naming.ts
-  - src/md/template.ts
-  - src/model/id.ts
-  - src/model/project.ts
-  - src/storage/fsAccessStorage.ts
-  - src/storage/memoryStorage.ts
-  - src/storage/storage.ts
   - src/timeline/ops.ts
   - src/ui/app.ts
   - src/ui/clipDrag.ts
   - src/ui/clipInteractions.ts
-  - src/ui/clipsLane.ts
-  - src/ui/dialog.ts
-  - src/ui/editorPanel.ts
+  - src/ui/flowchartView.ts
   - src/ui/keys.ts
-  - src/ui/startScreen.ts
+  - src/ui/marquee.ts
+  - src/ui/settingsDialog.ts
   - src/ui/theme.css
-  - src/ui/timeFormat.ts
   - src/ui/timeline.ts
-  - src/ui/voiceInput.ts
-  - src/ui/zoom.ts
-  - tsconfig.json
-  - vite.config.ts
 tests:
-  - scripts/check-single-file.test.ts
-  - src/app/audioCommands.test.ts
-  - src/app/draft.test.ts
-  - src/app/editorCommands.test.ts
-  - src/app/leaveGuard.test.ts
-  - src/app/projectCommands.test.ts
-  - src/app/projectSwitch.test.ts
-  - src/app/recentProject.test.ts
-  - src/app/refreshLabels.test.ts
-  - src/app/saveShortcut.test.ts
-  - src/app/startup.test.ts
+  - src/app/clipOps.test.ts
+  - src/app/history.test.ts
   - src/app/storyboardCommands.test.ts
-  - src/app/support.test.ts
-  - src/audio/peaks.test.ts
-  - src/audio/player.test.ts
-  - src/md/md.test.ts
-  - src/model/project.test.ts
-  - src/storage/memoryStorage.test.ts
   - src/timeline/ops.test.ts
+  - src/ui/appShortcuts.test.ts
   - src/ui/clipDrag.test.ts
-  - src/ui/keys.test.ts
-  - src/ui/startScreen.test.ts
-  - src/ui/timeFormat.test.ts
+  - src/ui/flowchartView.test.ts
+  - src/ui/marquee.test.ts
   - src/ui/timeline.test.ts
-  - src/ui/voiceInput.test.ts
-  - src/ui/zoom.test.ts
 -->

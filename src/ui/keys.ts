@@ -10,3 +10,16 @@ export function isTextField(target: EventTarget | null): boolean {
   }
   return false;
 }
+
+let altUsed = false;
+
+/** Call when Alt modified a mouse action, so releasing it does not move focus to the browser menu. */
+export function markAltUsed(): void {
+  altUsed = true;
+}
+
+export function onAltRelease(e: KeyboardEvent): void {
+  if (e.key !== 'Alt' || !altUsed) return;
+  e.preventDefault();
+  altUsed = false;
+}

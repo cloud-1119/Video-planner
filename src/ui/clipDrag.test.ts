@@ -1,4 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { MemoryStorage } from '../storage/memoryStorage';
+import { createProject } from '../app/projectCommands';
+import { createFromTemplate } from '../app/storyboardCommands';
+import { createTimeline } from './timeline';
+import { attachClipInteractions } from './clipInteractions';
+import { describe, it, expect, vi } from 'vitest';
 import { computeDrag, type DragInput } from './clipDrag';
 
 const clips = [
@@ -61,5 +66,74 @@ describe('exceedsDragThreshold', () => {
     expect(exceedsDragThreshold(0, -10)).toBe(true);
     expect(exceedsDragThreshold(1, 1)).toBe(false);
     expect(exceedsDragThreshold(0, 0)).toBe(false);
+  });
+});
+
+describe('Alt while dragging a clip', () => {
+  const editor = { isDirty: () => false, currentClipId: () => null, saveIfDirty: async () => null };
+  async function setup() {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    HTMLElement.prototype.setPointerCapture = () => {};
+    document.elementFromPoint = () => null;
+    const r = await createProject(new MemoryStorage(), 't');
+    if (!r.ok) throw new Error(r.error);
+    const store = r.store;
+    await createFromTemplate(store, { trackId: store.state.project.tracks[0].id, start: 10 });
+    store.patch({ playhead: 32, pixelsPerSecond: 100 });
+    const tl = createTimeline(store, {
+      seek: () => {}, confirmDeleteTrack: () => true, promptTrackName: () => null,
+      addTrack: () => {}, deleteTrack: () => {}, renameTrack: () => {},
+      afterRender: (api) => attachClipInteractions(api, store, { openClip: () => {}, editor }),
+    });
+    tl.render();
+    const el = () => tl.content.querySelector<HTMLElement>('.clip')!;
+    const fire = (t: EventTarget, type: string, dx: number, altKey: boolean) =>
+      t.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: 600 + dx, altKey }));
+    const settle = () => new Promise((res) => setTimeout(res, 20));
+    const spans = () => store.state.project.clips.map((c) => [c.start, c.end]);
+    return { store, tl, el, fire, settle, spans };
+  }
+  // 100 px/s: +2205 px puts the 10 s start at 32.05 s, 5 px from the playhead
+  const NEAR_PLAYHEAD = 2205;
+
+  it('held at press time copies, with a preview that follows the pointer and still snaps', async () => {
+    const { tl, el, fire, settle, spans } = await setup();
+    const original = el();
+    fire(original, 'pointerdown', 0, true);
+    fire(document, 'pointermove', NEAR_PLAYHEAD, true);
+    const ghost = tl.content.querySelector<HTMLElement>('.clip--ghost')!;
+    expect(ghost.style.left).toBe('3200px');
+    expect(original.style.left).toBe('1000px');
+    expect(spans()).toEqual([[10, 15]]);
+    fire(document, 'pointerup', NEAR_PLAYHEAD, true);
+    await settle();
+    expect(spans()).toEqual([[10, 15], [32, 37]]);
+  });
+
+  it('a cancelled copy drag creates nothing', async () => {
+    const { tl, el, fire, settle, spans } = await setup();
+    fire(el(), 'pointerdown', 0, true);
+    fire(document, 'pointermove', 1000, true);
+    fire(document, 'pointercancel', 1000, true);
+    await settle();
+    expect(spans()).toEqual([[10, 15]]);
+    expect(tl.content.querySelector('.clip--ghost')).toBeNull();
+  });
+
+  it('pressed after a move has started turns snapping off', async () => {
+    const { el, fire, spans } = await setup();
+    fire(el(), 'pointerdown', 0, false);
+    fire(document, 'pointermove', NEAR_PLAYHEAD, true);
+    fire(document, 'pointerup', NEAR_PLAYHEAD, true);
+    expect(spans()).toEqual([[32.05, 37.05]]);
+  });
+
+  it('on an edge resizes without copying or snapping', async () => {
+    const { el, fire, spans } = await setup();
+    // the end edge is at 15 s: +1705 px puts it at 32.05 s
+    fire(el().querySelector('[data-edge="end"]')!, 'pointerdown', 0, true);
+    fire(document, 'pointermove', 1705, true);
+    fire(document, 'pointerup', 1705, true);
+    expect(spans()).toEqual([[10, 32.05]]);
   });
 });

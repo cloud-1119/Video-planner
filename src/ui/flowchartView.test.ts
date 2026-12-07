@@ -103,9 +103,9 @@ describe('flowchart view', () => {
   it('selects the clicked node so Delete removes what is visible', async () => {
     const { store, root, app } = await mounted();
     const second = store.state.project.clips[1].id;
-    store.patch({ selectedClipId: store.state.project.clips[0].id });
+    store.patch({ selectedClipIds: [store.state.project.clips[0].id] });
     nodes(root.querySelector('.flowchart')!)[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(store.state.selectedClipId).toBe(second);
+    expect(store.state.selectedClipIds).toEqual([second]);
     expect(root.querySelector('.flowchart [data-selected]')!.getAttribute('data-clip-id')).toBe(second);
     app.destroy();
   });

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { MemoryStorage } from '../storage/memoryStorage';
 import { createProject } from './projectCommands';
 import {
-  addTrack, deleteClip, deleteTrack, importMdFiles, createFromTemplate, renameTrack,
+  addTrack, deleteClips, deleteTrack, importMdFiles, createFromTemplate, renameTrack,
 } from './storyboardCommands';
 import { parseMd } from '../md/frontmatter';
 import type { AppStore } from './store';
@@ -150,9 +150,22 @@ describe('deleteClip', () => {
   it('removes the clip but keeps its .md file', async () => {
     const { s, store } = await fresh();
     const id = await createFromTemplate(store, { trackId: t0(store), start: 0 });
-    deleteClip(store, id!);
+    deleteClips(store, [id!]);
     expect(store.state.project.clips).toHaveLength(0);
-    expect(store.state.selectedClipId).toBeNull();
+    expect(store.state.selectedClipIds).toEqual([]);
     expect(await s.exists('storyboards/S01.md')).toBe(true);
+  });
+});
+
+describe('delete several clips', () => {
+  // spectra-scenario: edit-history / Group delete is one step
+  it('one undo brings all three clips back', async () => {
+    const { s, store } = await fresh();
+    for (const start of [0, 10, 20]) await createFromTemplate(store, { trackId: t0(store), start });
+    deleteClips(store, store.state.project.clips.map((c) => c.id));
+    expect(store.state.project.clips).toHaveLength(0);
+    expect(await s.exists('storyboards/S01.md')).toBe(true);
+    store.undo();
+    expect(store.state.project.clips).toHaveLength(3);
   });
 });

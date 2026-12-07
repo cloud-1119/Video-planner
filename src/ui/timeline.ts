@@ -3,6 +3,7 @@ import type { AppStore } from '../app/store';
 import { renderClipEl } from './clipsLane';
 import { formatTime } from './timeFormat';
 import { zoomAt } from './zoom';
+import { markAltUsed } from './keys';
 
 export const HEAD_W = 128;
 export const RULER_H = 34;
@@ -168,12 +169,14 @@ export function createTimeline(store: AppStore, hooks: TimelineHooks): Timeline 
 
   function renderKey(): string {
     const s = store.state;
-    return JSON.stringify([s.project, s.pixelsPerSecond, s.selectedClipId, s.selectedTrackId, s.clipInfo, s.audioVersion, viewport.clientWidth]);
+    return JSON.stringify([s.project, s.pixelsPerSecond, s.selectedClipIds, s.selectedTrackId, s.clipInfo, s.audioVersion, viewport.clientWidth]);
   }
 
   function render() {
     lastKey = renderKey();
     const s = store.state;
+    // clearing the content can clamp the vertical position, so put it back afterwards
+    const scrollTop = viewport.scrollTop;
     content.innerHTML = '';
     content.style.width = `${HEAD_W + laneW()}px`;
 
@@ -243,7 +246,7 @@ export function createTimeline(store: AppStore, hooks: TimelineHooks): Timeline 
         .sort((x, y) => x.start - y.start)
         .forEach((c) => {
           const index = s.project.clips.indexOf(c);
-          t.lane.append(renderClipEl(c, s.clipInfo[c.id], c.id === s.selectedClipId, pps(), index));
+          t.lane.append(renderClipEl(c, s.clipInfo[c.id], s.selectedClipIds.includes(c.id), pps(), index));
         });
       t.row.append(head, t.lane);
       content.append(t.row);
@@ -269,6 +272,7 @@ export function createTimeline(store: AppStore, hooks: TimelineHooks): Timeline 
     updatePlayhead();
 
     viewport.scrollLeft = s.scrollLeft;
+    viewport.scrollTop = scrollTop;
     paint();
     hooks.afterRender?.(api);
   }
@@ -286,13 +290,17 @@ export function createTimeline(store: AppStore, hooks: TimelineHooks): Timeline 
   viewport.addEventListener(
     'wheel',
     (e) => {
-      if (e.ctrlKey) {
+      if (e.altKey) {
         e.preventDefault();
+        markAltUsed();
         const rect = viewport.getBoundingClientRect();
         const pointerX = e.clientX - rect.left - HEAD_W;
         const next = zoomAt({ pps: pps(), scrollLeft: viewport.scrollLeft }, pointerX, e.deltaY < 0 ? 1.15 : 1 / 1.15);
         store.state.scrollLeft = next.scrollLeft;
         store.patch({ pixelsPerSecond: next.pps });
+      } else if (e.ctrlKey) {
+        e.preventDefault(); // also keeps the browser from zooming the page
+        viewport.scrollTop += e.deltaY;
       } else if (!e.shiftKey && e.deltaY !== 0) {
         e.preventDefault();
         viewport.scrollLeft += e.deltaY;

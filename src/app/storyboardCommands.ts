@@ -59,19 +59,20 @@ export function deleteTrack(store: AppStore, trackId: string, confirm: () => boo
     p.tracks = p.tracks.filter((t) => t.id !== trackId);
     p.clips = p.clips.filter((c) => c.trackId !== trackId);
   });
-  const { selectedTrackId, selectedClipId, project: after } = store.state;
+  const { selectedTrackId, selectedClipIds, project: after } = store.state;
   store.patch({
     selectedTrackId: selectedTrackId === trackId ? after.tracks[0].id : selectedTrackId,
-    selectedClipId: after.clips.some((c) => c.id === selectedClipId) ? selectedClipId : null,
+    selectedClipIds: selectedClipIds.filter((id) => after.clips.some((c) => c.id === id)),
   });
   return true;
 }
 
-export function deleteClip(store: AppStore, clipId: string): void {
+/** Removes the clips in one undo step; their .md files stay on disk. */
+export function deleteClips(store: AppStore, clipIds: string[]): void {
   store.mutateProject((p) => {
-    p.clips = p.clips.filter((c) => c.id !== clipId);
+    p.clips = p.clips.filter((c) => !clipIds.includes(c.id));
   });
-  if (store.state.selectedClipId === clipId) store.patch({ selectedClipId: null });
+  store.patch({ selectedClipIds: store.state.selectedClipIds.filter((id) => !clipIds.includes(id)) });
 }
 
 /** Imports .md files as clips. Returns the number of clips added. */
@@ -92,7 +93,7 @@ export async function importMdFiles(store: AppStore, files: File[], target?: Tar
       const mdPath = await store.storage.copyIn(file, STORYBOARD_DIR);
       const id = newId();
       store.mutateProject((p) => p.clips.push({ id, trackId, mdPath, start: place.start, end: place.end }));
-      store.patch({ selectedClipId: id, selectedTrackId: trackId });
+      store.patch({ selectedClipIds: [id], selectedTrackId: trackId });
       start = place.end;
       added++;
     } catch (e) {
@@ -121,7 +122,7 @@ export async function createFromTemplate(store: AppStore, target?: Target): Prom
     await store.storage.writeText(mdPath, instantiateTemplate(template, sid));
     const id = newId();
     store.mutateProject((p) => p.clips.push({ id, trackId, mdPath, start: place.start, end: place.end }));
-    store.patch({ selectedClipId: id, selectedTrackId: trackId });
+    store.patch({ selectedClipIds: [id], selectedTrackId: trackId });
     await refreshClipInfo(store);
     return id;
   } catch (e) {

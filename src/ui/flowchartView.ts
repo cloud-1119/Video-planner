@@ -29,7 +29,7 @@ export function createFlowchartView(
 
   // The playhead is left out so that playback does not redraw the diagram every frame.
   const renderKey = () =>
-    JSON.stringify([store.state.project.tracks, store.state.project.clips, store.state.clipInfo, store.state.selectedClipId]);
+    JSON.stringify([store.state.project.tracks, store.state.project.clips, store.state.clipInfo, store.state.selectedClipIds]);
   let lastKey = '';
   function render() {
     lastKey = renderKey();
@@ -37,7 +37,7 @@ export function createFlowchartView(
     canvas.innerHTML = renderFlowchartSvg(buildFlowchart(store.state.project, store.state.clipInfo)).svg;
     // Selection is marked on screen only; the exported image has none.
     for (const node of canvas.querySelectorAll('[data-clip-id]')) {
-      if (node.getAttribute('data-clip-id') === store.state.selectedClipId) node.setAttribute('data-selected', '');
+      if (store.state.selectedClipIds.includes(node.getAttribute('data-clip-id')!)) node.setAttribute('data-selected', '');
     }
   }
   const unsubscribe = store.subscribe(() => {
@@ -47,12 +47,12 @@ export function createFlowchartView(
   // Delete acts on the selected clip, so the node being looked at has to be the selected one.
   canvas.addEventListener('click', (e) => {
     const id = clipIdAt(e);
-    if (id && id !== store.state.selectedClipId) store.patch({ selectedClipId: id });
+    if (id && !(store.state.selectedClipIds.length === 1 && store.state.selectedClipIds[0] === id)) store.patch({ selectedClipIds: [id] });
   });
   canvas.addEventListener('dblclick', (e) => {
     const id = clipIdAt(e);
     if (!id) return;
-    store.patch({ selectedClipId: id });
+    store.patch({ selectedClipIds: [id] });
     hooks.openClip(id);
   });
 

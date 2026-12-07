@@ -64,7 +64,7 @@ export function openSettingsDialog(
       e.stopPropagation();
       if (e.isComposing || e.keyCode === 229) return; // Escape here cancels the IME candidate
       if (e.key === 'Escape') done(null);
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') e.preventDefault();
+      if ((e.ctrlKey || e.metaKey) && ['s', 'k'].includes(e.key.toLowerCase())) e.preventDefault();
     };
     win.addEventListener('keydown', onKey, true);
 

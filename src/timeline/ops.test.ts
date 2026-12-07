@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
+import { moveClips,
   placeClip, moveClip, resizeClip, snapValue, snapMove, snapThreshold,
   drawnLength, outOfRange, type TClip,
 } from './ops';
@@ -124,5 +124,38 @@ describe('timeline length', () => {
     expect(outOfRange(150, [c('a', 't', 190, 200)])).toEqual({ from: 150, to: 200 });
     expect(outOfRange(150, [c('a', 't', 10, 20)])).toBeNull();
     expect(outOfRange(null, [c('a', 't', 170, 200)])).toEqual({ from: 180, to: 200 });
+  });
+});
+
+describe('moveClips', () => {
+  const tracks = ['t1', 't2', 't3'];
+  const clips = [
+    { id: 'A', trackId: 't1', start: 0, end: 5 },
+    { id: 'B', trackId: 't1', start: 20, end: 25 },
+    { id: 'C', trackId: 't2', start: 20, end: 25 },
+  ];
+  const at = (r: ReturnType<typeof moveClips>) => r.map((m) => [m.id, m.trackId, m.start, m.end]);
+
+  // spectra-scenario: storyboard-tracks / Group stops together
+  it('stops the whole group when one member meets a neighbour', () => {
+    expect(at(moveClips(clips, ['B', 'C'], tracks, -18, 0, 180))).toEqual([['B', 't1', 5, 10], ['C', 't2', 5, 10]]);
+  });
+
+  it('moves every member by the same track offset', () => {
+    expect(at(moveClips(clips, ['B', 'C'], tracks, 5, 1, 180))).toEqual([['B', 't2', 25, 30], ['C', 't3', 25, 30]]);
+  });
+
+  it('stays on the original tracks when a member would leave the track list', () => {
+    expect(at(moveClips(clips, ['B', 'C'], tracks, 5, -1, 180))).toEqual([['B', 't1', 25, 30], ['C', 't2', 25, 30]]);
+  });
+
+  it('on another track takes the nearest time free for every member', () => {
+    const busy = [...clips, { id: 'D', trackId: 't3', start: 18, end: 30 }];
+    expect(at(moveClips(busy, ['B', 'C'], tracks, 0, 1, 180))).toEqual([['B', 't2', 13, 18], ['C', 't3', 13, 18]]);
+  });
+
+  it('keeps the group inside 0 and the timeline length', () => {
+    expect(at(moveClips(clips, ['C'], tracks, -100, 0, 180))).toEqual([['C', 't2', 0, 5]]);
+    expect(at(moveClips(clips, ['B', 'C'], tracks, 500, 0, 180))).toEqual([['B', 't1', 175, 180], ['C', 't2', 175, 180]]);
   });
 });

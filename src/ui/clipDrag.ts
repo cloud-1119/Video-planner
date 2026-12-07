@@ -1,4 +1,4 @@
-import { moveClip, resizeClip, snapMove, snapThreshold, snapValue, type TClip } from '../timeline/ops';
+import { moveClip, moveClips, resizeClip, snapMove, snapThreshold, snapValue, type TClip } from '../timeline/ops';
 
 export type DragKind = 'move' | 'resize-start' | 'resize-end';
 
@@ -50,4 +50,35 @@ export const DRAG_THRESHOLD_PX = 3;
 /** True once the pointer has moved far enough (in any direction) for a click to become a drag. */
 export function exceedsDragThreshold(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX;
+}
+
+export interface GroupDragInput {
+  clips: TClip[];
+  ids: string[];
+  /** The clip under the pointer; its edges do the snapping. */
+  grabbedId: string;
+  trackIds: string[];
+  dxPx: number;
+  targetTrackId: string;
+  pixelsPerSecond: number;
+  playhead: number;
+  timelineLimit: number;
+  alt: boolean;
+}
+
+/** Snapped time and track offsets of the grabbed clip. */
+export function groupOffsets(i: GroupDragInput): { dt: number; trackOffset: number } {
+  const clip = i.clips.find((c) => c.id === i.grabbedId);
+  if (!clip) throw new Error(`unknown clip ${i.grabbedId}`);
+  const targets = [0, i.playhead];
+  for (const c of i.clips) if (!i.ids.includes(c.id)) targets.push(c.start, c.end);
+  const desired = snapMove(
+    clip.start + i.dxPx / i.pixelsPerSecond, clip.end - clip.start, targets, snapThreshold(i.pixelsPerSecond), i.alt,
+  );
+  return { dt: desired - clip.start, trackOffset: i.trackIds.indexOf(i.targetTrackId) - i.trackIds.indexOf(clip.trackId) };
+}
+
+export function computeGroupDrag(i: GroupDragInput): Array<DragResult & { id: string }> {
+  const { dt, trackOffset } = groupOffsets(i);
+  return moveClips(i.clips, i.ids, i.trackIds, dt, trackOffset, i.timelineLimit);
 }

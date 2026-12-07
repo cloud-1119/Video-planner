@@ -130,3 +130,72 @@ export function snapMove(
   if (de === null) return start + ds;
   return start + (Math.abs(ds) <= Math.abs(de) ? ds : de);
 }
+
+/** Time offsets (as ranges) that keep `clip` free of `obstacles` and inside the timeline. */
+function freeOffsets(clip: TClip, obstacles: TClip[], limit: number): Array<[number, number]> {
+  const len = clip.end - clip.start;
+  const out: Array<[number, number]> = [];
+  let cursor = 0;
+  const add = (from: number, to: number) => {
+    if (to - from >= len - EPS) out.push([from - clip.start, to - len - clip.start]);
+  };
+  for (const o of obstacles) {
+    add(cursor, o.start);
+    cursor = Math.max(cursor, o.end);
+  }
+  add(cursor, Math.max(limit, clip.end));
+  return out;
+}
+
+/**
+ * Moves several clips by one shared time offset and track offset. On the original tracks the group
+ * stops at the first neighbour; on other tracks it takes the nearest offset that fits every member,
+ * and falls back to the original tracks when there is none.
+ */
+export function moveClips(
+  clips: TClip[], ids: string[], trackIds: string[], dt: number, trackOffset: number, limit: number,
+): Array<MoveResult & { id: string }> {
+  const members = clips.filter((c) => ids.includes(c.id));
+  const targets = members.map((c) => trackIds[trackIds.indexOf(c.trackId) + trackOffset]);
+  if (targets.some((t) => t === undefined)) return moveClips(clips, ids, trackIds, dt, 0, limit);
+
+  let ranges: Array<[number, number]> = [[-Infinity, Infinity]];
+  members.forEach((m, i) => {
+    const free = freeOffsets(m, onTrack(clips, targets[i]).filter((c) => !ids.includes(c.id)), limit);
+    ranges = ranges.flatMap(([a, b]) =>
+      free
+        .map(([c, d]): [number, number] => [Math.max(a, c), Math.min(b, d)])
+        .filter(([lo, hi]) => hi >= lo - EPS),
+    );
+  });
+  // on the same tracks a group cannot jump over a neighbour: only the range holding the start is open
+  if (trackOffset === 0) ranges = ranges.filter(([a, b]) => a <= EPS && b >= -EPS);
+
+  let best: number | null = null;
+  for (const [a, b] of ranges) {
+    const offset = clamp(dt, a, b);
+    if (best === null || Math.abs(offset - dt) < Math.abs(best - dt)) best = offset;
+  }
+  if (best === null) {
+    if (trackOffset !== 0) return moveClips(clips, ids, trackIds, dt, 0, limit);
+    best = 0;
+  }
+  const offset = best;
+  return members.map((m, i) => ({
+    id: m.id,
+    trackId: targets[i],
+    start: round3(m.start + offset),
+    end: round3(m.end + offset),
+  }));
+}
+
+/** True when every placement lies inside the timeline, on an existing track, without overlapping a clip. */
+export function canPlace(
+  clips: TClip[], placements: Array<{ trackId: string | undefined; start: number; end: number }>, limit: number,
+): boolean {
+  return placements.every(
+    (p) =>
+      p.trackId !== undefined && p.start >= -EPS && p.end <= limit + EPS &&
+      !clips.some((c) => c.trackId === p.trackId && c.start < p.end - EPS && p.start < c.end - EPS),
+  );
+}
