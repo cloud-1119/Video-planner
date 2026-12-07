@@ -1,5 +1,6 @@
 import { newId } from '../model/id';
 import { PROJECT_FILE, parseProject, serializeProject, type Project } from '../model/project';
+import { DEFAULT_SETTINGS } from '../model/settings';
 import { parseMd } from '../md/frontmatter';
 import { clipLabel } from '../md/label';
 import { DEFAULT_TEMPLATE, TEMPLATE_PATH } from '../md/template';
@@ -16,6 +17,7 @@ export async function createProject(storage: ProjectStorage, title: string): Pro
     version: 1,
     title,
     audio: null,
+    settings: { ...DEFAULT_SETTINGS },
     tracks: [{ id: newId(), name: FIRST_TRACK_NAME }],
     clips: [],
   };

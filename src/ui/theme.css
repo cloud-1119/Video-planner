@@ -187,3 +187,11 @@ body {
 .modal__box::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
 .modal__box p { margin: 0 0 18px; }
 .modal__row { display: flex; gap: 10px; justify-content: flex-end; }
+
+/* ---------- project settings ---------- */
+.settings { width: 380px; max-height: 90vh; overflow-y: auto; }
+.settings__field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 13px; }
+.settings__field input, .settings__field textarea { background: var(--obsidian); color: var(--code-text); border: 1px solid var(--track-border); padding: 6px 8px; font: inherit; }
+.settings__field textarea { min-height: 72px; resize: vertical; }
+.settings__error { color: var(--neon); }
+.settings__error:empty { display: none; }

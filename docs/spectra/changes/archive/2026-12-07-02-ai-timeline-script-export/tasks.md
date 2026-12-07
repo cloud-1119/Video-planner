@@ -1,0 +1,27 @@
+## 1. 專案設定資料模型
+
+- [x] 1.1 依「專案設定存在專案檔的 settings 欄位並維持版本 1」與「fps 限定為整數」實作 Project settings fields and defaults 與 Project file format 的修改：新增 `src/model/settings.ts` 的 `ProjectSettings`、`DEFAULT_SETTINGS`（30、1920、1080、null、4、0、空字串）與 `readSettings`；`Project` 新增必要欄位 `settings`，`serializeProject` 一律寫出七個鍵（`bpm`、`firstBeat` 四捨五入到 3 位小數），`parseProject` 缺少 `settings` 或缺鍵時套用預設、鍵值不合法時回傳 `專案檔欄位無效：settings.<key>`（非物件時 `專案檔欄位無效：settings`）；`createProject` 與草稿以預設設定建立。先寫失敗測試再實作。同步更新 `src/model/project.test.ts` 與 `src/app/projectCommands.test.ts` 中直接建構的 `Project` 物件。驗證：`src/model/project.test.ts` 涵蓋含 settings 的 serialized project 範例、沒有 settings 的舊檔以預設值開啟且不標記未儲存、settings read outcomes 表格每一列；`src/app/draft.test.ts` 測試新草稿的預設設定；`npm test` 全綠且 `npx tsc --noEmit` 無錯誤。
+- [x] 1.2 [after: 1.1] 實作 Settings input validation 的純函式 `validateSettingsForm`（去除前後空白、BPM 留空為 `null`、各欄位錯誤訊息、`bpm`／`firstBeat` 四捨五入到 3 位小數）與 `src/app/settingsCommands.ts` 的 `applySettings`（值有變更才 `mutateProject` 並回傳 true，相同則不改未儲存狀態）。先寫失敗測試再實作。驗證：測試涵蓋 settings input outcomes 表格每一列、「Confirm without changes」不標記未儲存、「Apply changed settings」輸入 128 後專案標記未儲存且 `saveProject` 寫出 `"bpm": 128`。
+
+## 2. 專案設定對話框
+
+- [x] 2.1 [after: 1.2] 依「設定對話框沿用既有 modal 樣式」實作 Settings dialog 與 Use the playhead as the first beat：`src/ui/settingsDialog.ts` 的 `openSettingsDialog(doc, { settings, playhead })` 回傳 `Promise<ProjectSettings | null>`，欄位預填目前值（`bpm` 為 null 時 BPM 欄空白）、「確定」呼叫 `validateSettingsForm`，不合法時在欄位旁顯示訊息且不關閉、「取消」與 Escape 回傳 null、「使用播放頭時間」把 round3(playhead) 填入第一拍欄位但不立即套用；工具列在「存檔」之後新增「專案設定」按鈕，結果交給 `applySettings`。先寫失敗測試再實作。驗證：jsdom 測試（`src/ui/settingsDialog.test.ts`）涵蓋預填、fps 輸入 `0` 顯示 `fps 必須是 1–240 的整數` 且對話框仍在、Escape 回傳 null、播放頭 1.2346 秒填入 `1.235`；按鈕位置與欄位標籤由 agent 內容審查，實機操作由 5.2 驗收。
+
+## 3. 腳本內容換算與組裝（純函式）
+
+- [x] 3.1 [after: 1.1] 依「腳本由純函式組裝，檔案讀寫只在命令層」實作 Clip order and timing values 中的換算：`src/script/timing.ts` 的 `frameAt(t, fps)`（`round(t × fps)`）與 `barBeatAt(t, settings)`（未設 BPM 或早於第一拍回傳 null，否則依 spec 公式回傳 `<bar>.<beat>`）。先寫失敗測試再實作。驗證：測試涵蓋「fps 30, 120 BPM, 4 beats per bar, first beat 0.5 s」與「other settings」兩個範例表格的每一列。
+- [x] 3.2 依「剔除範本提示註解」實作 Body sections：`src/script/sections.ts` 的 `splitSections(body)`，只在程式碼圍欄（```` ``` ````／`~~~`）外辨識 ATX 標題，計算 `level` 與 `path`，移除圍欄外的 HTML 註解並修剪前後空白，第一個標題前的非空文字成為 `heading: null`、`level: 0` 的段落。先寫失敗測試再實作。驗證：測試涵蓋「template headings with hints」範例的完整輸出與「Heading inside a code block」情境。
+- [x] 3.3 [after: 3.1, 3.2] 依「腳本輸出固定且不含時間戳記」實作 script.json content 與 Clip order and timing values 的排序：`src/script/build.ts` 的 `buildScript(project, files)`（依 `start` 再依軌道順序排序、從 1 編號、`duration` 四捨五入、`label` 沿用 `clipLabel`、遺失檔案與 frontmatter 無效的處理、`length` 沿用 `drawnLength`）與 `renderScriptJson`（2 空白縮排、固定欄位順序、`format`／`formatVersion`）。先寫失敗測試再實作。驗證：測試涵蓋「Clips on two tracks are merged in time order」的編號、「clip S01」範例的每個欄位、遺失檔案的 `missing: true` 與空 `sections`、frontmatter 無效時 `body` 為整份檔案、「Same input gives the same file」兩次輸出相同。
+- [x] 3.4 [after: 3.3] 依「script.md 以調降標題層級內嵌本文」實作 script.md content：`renderScriptMd(data)` 輸出第一行自動產生註解、`# <title> — AI 時序腳本`、專案設定清單、全域風格（空白時省略）、時間軸總覽表格（`|` 轉為 `\|`）、各分鏡區塊（frontmatter 其他鍵、標題層級加 3 且最多 6、省略沒有非空內容的段落、`> 檔案遺失：<mdPath>`、`（尚未填寫內容）`、無分鏡時 `（尚無分鏡）`）。先寫失敗測試再實作。驗證：測試以「three clips, one missing」範例逐行比對完整輸出，另測「Script without tempo, audio or style」、無分鏡專案、標籤含 `|` 的跳脫。
+
+## 4. 寫出腳本與存檔流程
+
+- [x] 4.1 [after: 3.4] 在 `src/app/scriptCommands.ts` 實作 `exportScripts(store)`：透過 `ProjectStorage` 讀取每個方塊的 .md（讀不到視為遺失），以 3.3／3.4 的函式產生內容，寫出專案根目錄的 `script.md` 與 `script.json`，回傳分鏡數與遺失數；寫入失敗時回傳錯誤並顯示 Script write failure 的訊息 `腳本匯出失敗：<錯誤訊息>`。另實作 `exportNotice`（`已匯出 script.md 與 script.json（N 個分鏡[，M 個檔案遺失]）`）。先寫失敗測試再實作。驗證：以 `MemoryStorage` 測試兩個檔案的內容與 `buildScript` 結果一致、S03 遺失時回傳 `missing: 1`、`writeText` 對 `script.json` 拋出 `權限被撤銷` 時顯示 `腳本匯出失敗：權限被撤銷`、`exportNotice` 兩種訊息。
+- [x] 4.2 [after: 4.1] 依「存檔後匯出以新函式包裝 saveAll」實作 Export on save：新增 `saveAndExport(store, editor)`，先呼叫既有 `saveAll`，專案檔寫入未失敗時呼叫 `exportScripts`；`saveAll` 本身與其既有測試不變。先寫失敗測試再實作。驗證：以 `MemoryStorage` 測試「Moving a clip and saving updates the script」（S01 移到 20 秒後兩個檔都是 20）、「Save with nothing unsaved picks up an external edit」、「Project file write fails」（顯示 `儲存失敗：` 且未寫腳本）、腳本寫入失敗時專案未儲存旗標仍為 false；並確認編輯欄自己的 `saveEditor` 不寫出腳本（「Editor save button leaves the scripts alone」）；既有 `src/app/saveShortcut.test.ts` 不修改仍全綠。
+- [x] 4.3 [after: 4.2, 2.1] 依「匯出 AI 腳本按鈕與存檔走同一流程」實作 Export button 並串接工具列：工具列存檔鈕與 Ctrl+S 改用 `saveAndExport`；新增「匯出 AI 腳本」按鈕，草稿先執行第一次存檔（取消或失敗時不寫任何腳本、維持草稿），成功後執行 `saveAndExport` 並以 `exportNotice` 顯示結果；把按鈕流程抽成可注入 `saveDraft` 的函式以便測試。先寫失敗測試再實作。驗證：測試「Export with a missing storyboard file」顯示 `已匯出 script.md 與 script.json（3 個分鏡，1 個檔案遺失）`、「Export a draft and cancel the picker」時 `saveDraft` 回傳 false 且沒有任何腳本寫入；工具列按鈕順序由 agent 內容審查，實機操作由 5.2 驗收。
+
+## 5. 驗收
+
+- [x] 5.1 [after: 4.3] 在 `docs/manual-checklist.md` 新增「F. 專案設定與 AI 腳本」：開啟專案設定並設定 BPM 與第一拍、輸入不合法值看到錯誤、存檔後資料夾出現 `script.md`／`script.json`、在外部修改 .md 後按「匯出 AI 腳本」看到更新與訊息、草稿按匯出會先選資料夾；並執行 `npm test` 與 `npm run build`。驗證：`npm test` 全綠、`npm run build` 通過單一檔案自足檢查並更新 `MV-Planner.html`；清單內容由 agent 內容審查。
+- [x] 5.2 [after: 5.1] 使用者在 Chrome 直接開啟 `MV-Planner.html`，依清單 F 節操作一個有音訊與至少兩條分鏡軌的專案，並把 `script.md` 交給 Claude Code 閱讀；驗證：資料夾內 `script.md` 的分鏡順序、時間、影格與小節.拍和時間軸一致，`script.json` 可被解析，清單 F 節全部打勾。
+  - 驗收證據：使用者要求 agent 代為操作（「幫我操作驗收」）。agent 以 Playwright 驅動本機 Chrome（headless）操作建置出的 MV-Planner.html，清單 F 節 16 項自動檢查通過，並閱讀產出的 script.md。限制：因 Chrome 在 file:// 禁用虛擬資料夾，完整流程改由暫時的 127.0.0.1 伺服器提供同一個檔案；資料夾選擇器以 OPFS 代替，原生選資料夾視窗與 file:// 下寫入實體資料夾未驗證。

@@ -116,3 +116,16 @@ describe('saveProject and unsaved state', () => {
     expect(r.store.state.message).toBe('儲存失敗：disk full');
   });
 });
+
+describe('opening a project without settings', () => {
+  // spectra-scenario: project-workspace / Open a project file written before settings existed
+  it('is not marked unsaved and the next save writes settings', async () => {
+    const s = new MemoryStorage();
+    await s.writeText(PROJECT_FILE, sampleProject());
+    const r = await openProject(s);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.store.state.unsaved).toBe(false);
+    await saveProject(r.store);
+    expect(JSON.parse(await s.readText(PROJECT_FILE)).settings.fps).toBe(30);
+  });
+});

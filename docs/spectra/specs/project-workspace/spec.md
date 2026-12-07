@@ -582,7 +582,7 @@ tests:
 ---
 ### Requirement: Project file format
 
-The project file `project.mvplan.json` SHALL be UTF-8 JSON with the fields `version` (integer, currently `1`), `title` (string), `audio` (`null` or an object with `path` and `duration` in seconds), `tracks` (ordered array of `{ id, name }`) and `clips` (array of `{ id, trackId, mdPath, start, end }`). All paths SHALL be relative to the project folder and use `/` as separator. Times SHALL be seconds rounded to 3 decimal places.
+The project file `project.mvplan.json` SHALL be UTF-8 JSON with the fields `version` (integer, currently `1`), `title` (string), `audio` (`null` or an object with `path` and `duration` in seconds), `settings` (an object with `fps`, `width`, `height`, `bpm`, `beatsPerBar`, `firstBeat` and `style`, with the ranges and defaults of the project settings capability), `tracks` (ordered array of `{ id, name }`) and `clips` (array of `{ id, trackId, mdPath, start, end }`). All paths SHALL be relative to the project folder and use `/` as separator. Times SHALL be seconds rounded to 3 decimal places; `bpm` and `firstBeat` SHALL also be rounded to 3 decimal places. The system SHALL always write all seven settings keys. WHEN reading, a missing `settings` object or a missing settings key SHALL take its default value, and the project SHALL open without an error; WHEN a settings key is present with a value of the wrong type or outside its range, opening SHALL fail with `專案檔欄位無效：settings.<key>` and the current project SHALL stay open.
 
 #### Scenario: Serialize a project
 
@@ -591,88 +591,65 @@ The project file `project.mvplan.json` SHALL be UTF-8 JSON with the fields `vers
 
 ##### Example: serialized project
 
-- **GIVEN** title `夜行`, audio `audio/song.mp3` of 222.5 s, track `t1` named `分鏡 1`, clip `c1` on `t1` from 12.4 s to 31 s pointing to `storyboards/S01.md`
+- **GIVEN** title `夜行`, audio `audio/song.mp3` of 222.5 s, default settings, track `t1` named `分鏡 1`, clip `c1` on `t1` from 12.4 s to 31 s pointing to `storyboards/S01.md`
 - **WHEN** the project is saved
-- **THEN** the file contains `{"version":1,"title":"夜行","audio":{"path":"audio/song.mp3","duration":222.5},"tracks":[{"id":"t1","name":"分鏡 1"}],"clips":[{"id":"c1","trackId":"t1","mdPath":"storyboards/S01.md","start":12.4,"end":31}]}` (whitespace aside)
+- **THEN** the file contains `{"version":1,"title":"夜行","audio":{"path":"audio/song.mp3","duration":222.5},"settings":{"fps":30,"width":1920,"height":1080,"bpm":null,"beatsPerBar":4,"firstBeat":0,"style":""},"tracks":[{"id":"t1","name":"分鏡 1"}],"clips":[{"id":"c1","trackId":"t1","mdPath":"storyboards/S01.md","start":12.4,"end":31}]}` (whitespace aside)
+
+#### Scenario: Open a project file written before settings existed
+
+- **WHEN** the user opens a folder whose `project.mvplan.json` has no `settings` field
+- **THEN** the project opens with the default settings and is not marked unsaved, and the next save writes the `settings` object
+
+#### Scenario: Settings values in the project file
+
+- **WHEN** a project file holds the `settings` content below and is opened
+- **THEN** the outcome matches the table
+
+##### Example: settings read outcomes
+
+| `settings` content | Outcome |
+| --- | --- |
+| `{"fps":60}` | opens with fps 60 and every other setting at its default |
+| `{"fps":0}` | error `專案檔欄位無效：settings.fps` |
+| `{"width":"1920"}` | error `專案檔欄位無效：settings.width` |
+| `{"bpm":null}` | opens with no BPM |
+| `{"bpm":500}` | error `專案檔欄位無效：settings.bpm` |
+| `{"style":3}` | error `專案檔欄位無效：settings.style` |
+| `"fast"` | error `專案檔欄位無效：settings` |
 
 
 <!-- @trace
-source: 01-storyboard-timeline-core
-updated: 2026-12-06
+source: 02-ai-timeline-script-export
+updated: 2026-12-07
 code:
   - MV-Planner.html
   - docs/manual-checklist.md
-  - index.html
-  - package.json
-  - scripts/check-single-file.mjs
-  - src/app/audioCommands.ts
-  - src/app/draft.ts
-  - src/app/editorCommands.ts
-  - src/app/leaveGuard.ts
   - src/app/projectCommands.ts
-  - src/app/projectSwitch.ts
-  - src/app/recentProject.ts
-  - src/app/saveShortcut.ts
-  - src/app/startup.ts
-  - src/app/store.ts
-  - src/app/storyboardCommands.ts
-  - src/app/support.ts
-  - src/audio/decode.ts
-  - src/audio/peaks.ts
-  - src/audio/player.ts
-  - src/main.ts
-  - src/md/frontmatter.ts
-  - src/md/label.ts
-  - src/md/naming.ts
-  - src/md/template.ts
-  - src/model/id.ts
+  - src/app/scriptCommands.ts
+  - src/app/settingsCommands.ts
   - src/model/project.ts
-  - src/storage/fsAccessStorage.ts
-  - src/storage/memoryStorage.ts
-  - src/storage/storage.ts
-  - src/timeline/ops.ts
+  - src/model/round.ts
+  - src/model/settings.ts
+  - src/script/build.ts
+  - src/script/fixtures.ts
+  - src/script/sections.ts
+  - src/script/timing.ts
   - src/ui/app.ts
-  - src/ui/clipDrag.ts
-  - src/ui/clipInteractions.ts
-  - src/ui/clipsLane.ts
-  - src/ui/dialog.ts
-  - src/ui/editorPanel.ts
-  - src/ui/keys.ts
-  - src/ui/startScreen.ts
+  - src/ui/settingsDialog.ts
   - src/ui/theme.css
-  - src/ui/timeFormat.ts
-  - src/ui/timeline.ts
-  - src/ui/voiceInput.ts
-  - src/ui/zoom.ts
-  - tsconfig.json
-  - vite.config.ts
 tests:
-  - scripts/check-single-file.test.ts
-  - src/app/audioCommands.test.ts
   - src/app/draft.test.ts
-  - src/app/editorCommands.test.ts
-  - src/app/leaveGuard.test.ts
+  - src/app/exportButton.test.ts
   - src/app/projectCommands.test.ts
-  - src/app/projectSwitch.test.ts
-  - src/app/recentProject.test.ts
-  - src/app/refreshLabels.test.ts
-  - src/app/saveShortcut.test.ts
-  - src/app/startup.test.ts
-  - src/app/storyboardCommands.test.ts
-  - src/app/support.test.ts
-  - src/audio/peaks.test.ts
-  - src/audio/player.test.ts
-  - src/md/md.test.ts
+  - src/app/saveAndExport.test.ts
+  - src/app/scriptCommands.test.ts
+  - src/app/settingsCommands.test.ts
   - src/model/project.test.ts
-  - src/storage/memoryStorage.test.ts
-  - src/timeline/ops.test.ts
-  - src/ui/clipDrag.test.ts
-  - src/ui/keys.test.ts
-  - src/ui/startScreen.test.ts
-  - src/ui/timeFormat.test.ts
-  - src/ui/timeline.test.ts
-  - src/ui/voiceInput.test.ts
-  - src/ui/zoom.test.ts
+  - src/script/build.test.ts
+  - src/script/render.test.ts
+  - src/script/sections.test.ts
+  - src/script/timing.test.ts
+  - src/ui/settingsDialog.test.ts
 -->
 
 ---

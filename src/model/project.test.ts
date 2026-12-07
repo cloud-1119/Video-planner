@@ -5,6 +5,7 @@ const sample: Project = {
   version: 1,
   title: '夜行',
   audio: { path: 'audio/song.mp3', duration: 222.5 },
+  settings: { fps: 30, width: 1920, height: 1080, bpm: null, beatsPerBar: 4, firstBeat: 0, style: '' },
   tracks: [{ id: 't1', name: '分鏡 1' }],
   clips: [{ id: 'c1', trackId: 't1', mdPath: 'storyboards/S01.md', start: 12.4, end: 31 }],
 };
@@ -15,7 +16,7 @@ describe('project file format', () => {
   it('serializes to the documented JSON shape', () => {
     const text = serializeProject(sample);
     expect(JSON.stringify(JSON.parse(text))).toBe(
-      '{"version":1,"title":"夜行","audio":{"path":"audio/song.mp3","duration":222.5},"tracks":[{"id":"t1","name":"分鏡 1"}],"clips":[{"id":"c1","trackId":"t1","mdPath":"storyboards/S01.md","start":12.4,"end":31}]}',
+      '{"version":1,"title":"夜行","audio":{"path":"audio/song.mp3","duration":222.5},"settings":{"fps":30,"width":1920,"height":1080,"bpm":null,"beatsPerBar":4,"firstBeat":0,"style":""},"tracks":[{"id":"t1","name":"分鏡 1"}],"clips":[{"id":"c1","trackId":"t1","mdPath":"storyboards/S01.md","start":12.4,"end":31}]}',
     );
   });
 
@@ -62,5 +63,47 @@ describe('project validation', () => {
   it('missing required fields', () => {
     expect(err('{"version":1}')).toContain('專案檔欄位無效');
     expect(err('[]')).toContain('專案檔欄位無效');
+  });
+});
+
+describe('project settings in the project file', () => {
+  const withSettings = (settings?: unknown) =>
+    JSON.stringify({ version: 1, title: 'x', audio: null, ...(settings === undefined ? {} : { settings }), tracks: [], clips: [] });
+  const defaults = { fps: 30, width: 1920, height: 1080, bpm: null, beatsPerBar: 4, firstBeat: 0, style: '' };
+
+  // spectra-scenario: project-workspace / Open a project file written before settings existed
+  it('opens a file without settings using the defaults', () => {
+    const r = parseProject(withSettings());
+    expect(r.ok && r.project.settings).toEqual(defaults);
+  });
+
+  // spectra-scenario: project-workspace / Settings values in the project file
+  // spectra-scenario: project-workspace / Settings values in the project file / settings read outcomes
+  const ok: Array<[unknown, object]> = [
+    [{ fps: 60 }, { ...defaults, fps: 60 }],
+    [{ bpm: null }, defaults],
+  ];
+  for (const [input, expected] of ok) {
+    it(`accepts ${JSON.stringify(input)}`, () => {
+      const r = parseProject(withSettings(input));
+      expect(r.ok && r.project.settings).toEqual(expected);
+    });
+  }
+  const bad: Array<[unknown, string]> = [
+    [{ fps: 0 }, 'settings.fps'],
+    [{ width: '1920' }, 'settings.width'],
+    [{ bpm: 500 }, 'settings.bpm'],
+    [{ style: 3 }, 'settings.style'],
+    ['fast', 'settings'],
+  ];
+  for (const [input, field] of bad) {
+    it(`rejects ${JSON.stringify(input)}`, () => {
+      expect(parseProject(withSettings(input))).toEqual({ ok: false, error: `專案檔欄位無效：${field}` });
+    });
+  }
+
+  it('rounds bpm and firstBeat to 3 decimals when writing', () => {
+    const out = JSON.parse(serializeProject({ ...sample, settings: { ...defaults, bpm: 128.00049, firstBeat: 0.4567 } }));
+    expect(out.settings).toMatchObject({ bpm: 128, firstBeat: 0.457 });
   });
 });

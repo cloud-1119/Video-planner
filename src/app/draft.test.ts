@@ -22,6 +22,13 @@ describe('draft project', () => {
     expect(r.ok && r.store.state.project.tracks.map((t) => t.name)).toEqual(['分鏡 1']);
   });
 
+  // spectra-scenario: project-settings / Defaults of a new draft
+  it('starts with the default settings', async () => {
+    const r = await createDraft();
+    expect(r.ok && r.store.state.project.settings).toEqual(
+      { fps: 30, width: 1920, height: 1080, bpm: null, beatsPerBar: 4, firstBeat: 0, style: '' });
+  });
+
   it('first save copies everything into an empty folder and switches to it', async () => {
     const store = await draftWithContent();
     const target = new MemoryStorage();

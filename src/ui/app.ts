@@ -1,7 +1,7 @@
 import { addTrack, createFromTemplate, deleteClip, deleteTrack, importMdFiles, renameTrack } from '../app/storyboardCommands';
 import { refreshClipInfo } from '../app/projectCommands';
 import { installLeaveGuard } from '../app/leaveGuard';
-import { saveAll } from '../app/saveShortcut';
+import { runExport, saveAndExport } from '../app/scriptCommands';
 import { attachClipInteractions } from './clipInteractions';
 import type { AppStore } from '../app/store';
 import { loadAudio, loadExistingAudio } from '../app/audioCommands';
@@ -12,6 +12,8 @@ import { drawnLength } from '../timeline/ops';
 import { createEditorPanel } from './editorPanel';
 import { isTextField } from './keys';
 import { createVoiceInput } from './voiceInput';
+import { openSettingsDialog } from './settingsDialog';
+import { applySettings } from '../app/settingsCommands';
 import { formatTime } from './timeFormat';
 import { createTimeline, type Timeline } from './timeline';
 
@@ -115,13 +117,19 @@ export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions
   actionBar.className = 'toolbar__actions';
   const saveEverything = async () => {
     if (store.draft && !(await actions.saveDraft())) return;
-    await saveAll(store, editor);
+    await saveAndExport(store, editor);
+  };
+  const editSettings = async () => {
+    const next = await openSettingsDialog(document, { settings: store.state.project.settings, playhead: store.state.playhead });
+    if (next) applySettings(store, next);
   };
   actionBar.append(
     button('新建專案', 'new-project', () => actions.onNewProject()),
     button('開啟專案', 'open-project', () => actions.onOpenProject()),
     ...(actions.onReopen ? [button('重新開啟最近專案', 'reopen', () => actions.onReopen!())] : []),
     button('存檔', 'save', () => void saveEverything(), 'btn--primary'),
+    button('專案設定', 'settings', () => void editSettings()),
+    button('匯出 AI 腳本', 'export-script', () => void runExport(store, editor, () => actions.saveDraft())),
     button('開啟音訊', 'open-audio', () => audioInput.click()),
     button('開啟分鏡檔', 'open-md', () => mdInput.click()),
     button('新建分鏡', 'new-storyboard', () => void createFromTemplate(store)),

@@ -1,3 +1,6 @@
+import { round3 } from './round';
+import { readSettings, type ProjectSettings } from './settings';
+
 export interface Track {
   id: string;
   name: string;
@@ -20,6 +23,7 @@ export interface Project {
   version: 1;
   title: string;
   audio: ProjectAudio | null;
+  settings: ProjectSettings;
   tracks: Track[];
   clips: Clip[];
 }
@@ -28,9 +32,7 @@ export const PROJECT_FILE = 'project.mvplan.json';
 
 export type ParseResult = { ok: true; project: Project } | { ok: false; error: string };
 
-export function round3(n: number): number {
-  return Math.round((n + Number.EPSILON * Math.sign(n)) * 1000) / 1000;
-}
+export { round3 };
 
 export function normalizePath(p: string): string {
   return p.replace(/\\/g, '/');
@@ -41,6 +43,15 @@ export function serializeProject(p: Project): string {
     version: p.version,
     title: p.title,
     audio: p.audio ? { path: normalizePath(p.audio.path), duration: round3(p.audio.duration) } : null,
+    settings: {
+      fps: p.settings.fps,
+      width: p.settings.width,
+      height: p.settings.height,
+      bpm: p.settings.bpm === null ? null : round3(p.settings.bpm),
+      beatsPerBar: p.settings.beatsPerBar,
+      firstBeat: round3(p.settings.firstBeat),
+      style: p.settings.style,
+    },
     tracks: p.tracks.map((t) => ({ id: t.id, name: t.name })),
     clips: p.clips.map((c) => ({
       id: c.id,
@@ -80,6 +91,9 @@ export function parseProject(text: string | null): ParseResult {
     audio = { path: normalizePath(raw.audio.path), duration: raw.audio.duration };
   }
 
+  const settings = readSettings(raw.settings);
+  if (!settings.ok) return invalid(settings.field);
+
   if (!Array.isArray(raw.tracks)) return invalid('tracks');
   const tracks: Track[] = [];
   for (const t of raw.tracks) {
@@ -102,5 +116,5 @@ export function parseProject(text: string | null): ParseResult {
     clips.push({ id: c.id, trackId: c.trackId, mdPath: normalizePath(c.mdPath), start: c.start, end: c.end });
   }
 
-  return { ok: true, project: { version: 1, title: raw.title, audio, tracks, clips } };
+  return { ok: true, project: { version: 1, title: raw.title, audio, settings: settings.settings, tracks, clips } };
 }
