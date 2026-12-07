@@ -1,11 +1,10 @@
+import type { NodeInfo } from '../flowchart/model';
 import type { Project } from '../model/project';
 import type { Peak } from '../audio/peaks';
 import type { ProjectStorage } from '../storage/storage';
 
-export interface ClipRuntime {
-  label: string;
-  missing: boolean;
-}
+/** Label, missing mark and flowchart summary read from a clip's .md file. */
+export type ClipRuntime = NodeInfo;
 
 export interface AppState {
   project: Project;

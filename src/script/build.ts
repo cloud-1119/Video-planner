@@ -1,6 +1,7 @@
 import { parseMd } from '../md/frontmatter';
 import { clipLabel } from '../md/label';
 import type { Project, ProjectAudio, Track } from '../model/project';
+import { scriptOrder } from '../model/order';
 import { round3 } from '../model/round';
 import type { ProjectSettings } from '../model/settings';
 import { drawnLength } from '../timeline/ops';
@@ -55,7 +56,7 @@ export function buildScript(project: Project, files: Record<string, string | nul
   };
   const trackOrder = new Map(project.tracks.map((t, i) => [t.id, i]));
   const order = (id: string) => trackOrder.get(id) ?? 0;
-  const sorted = [...project.clips].sort((a, b) => round3(a.start) - round3(b.start) || order(a.trackId) - order(b.trackId));
+  const sorted = scriptOrder(project);
 
   const clips = sorted.map((c, i): ScriptClip => {
     const start = round3(c.start);

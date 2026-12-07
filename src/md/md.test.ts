@@ -111,3 +111,10 @@ describe('naming', () => {
     expect(uniqueFileName('intro.md', ['intro.md'])).toBe('intro-2.md');
   });
 });
+
+describe('frontmatter that yaml cannot resolve', () => {
+  it('is treated as invalid instead of throwing', () => {
+    const text = '---\ntitle: *前奏*\n---\n內文';
+    expect(parseMd(text)).toMatchObject({ data: null, body: text, frontmatterError: true });
+  });
+});

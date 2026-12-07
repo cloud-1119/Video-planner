@@ -24,7 +24,12 @@ export function parseMd(text: string): ParsedMd {
   });
   const doc = parseDocument(yamlText);
   if (doc.errors.length > 0) return fail();
-  const js = doc.toJS();
+  let js: unknown;
+  try {
+    js = doc.toJS(); // throws on e.g. an unresolved alias such as `title: *x*`
+  } catch {
+    return fail();
+  }
   if (js === null || js === undefined) return { data: {}, body: rest, frontmatterError: false };
   if (typeof js !== 'object' || Array.isArray(js)) return fail();
   return { data: js as Record<string, unknown>, body: rest, frontmatterError: false };

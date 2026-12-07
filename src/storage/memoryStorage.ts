@@ -33,6 +33,10 @@ export class MemoryStorage implements ProjectStorage {
     this.touch(cleanPath(path), new TextEncoder().encode(text));
   }
 
+  async writeBlob(path: string, data: Blob): Promise<void> {
+    this.touch(cleanPath(path), new Uint8Array(await data.arrayBuffer()));
+  }
+
   async getFile(path: string): Promise<File> {
     const p = cleanPath(path);
     const e = this.files.get(p);

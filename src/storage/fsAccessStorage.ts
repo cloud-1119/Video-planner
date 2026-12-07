@@ -39,7 +39,7 @@ export class FsAccessStorage implements ProjectStorage {
     await this.writeBlob(path, new Blob([text], { type: 'text/plain' }));
   }
 
-  private async writeBlob(path: string, data: Blob): Promise<void> {
+  async writeBlob(path: string, data: Blob): Promise<void> {
     const handle = await this.fileHandle(path, true);
     const w = await handle.createWritable();
     try {

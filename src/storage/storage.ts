@@ -9,6 +9,8 @@ export class NotFoundError extends Error {
 export interface ProjectStorage {
   readText(path: string): Promise<string>;
   writeText(path: string, text: string): Promise<void>;
+  /** Writes binary content, creating folders and replacing a file of the same name. */
+  writeBlob(path: string, data: Blob): Promise<void>;
   /** Throws NotFoundError when the file does not exist. */
   getFile(path: string): Promise<File>;
   exists(path: string): Promise<boolean>;

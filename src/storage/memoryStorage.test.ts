@@ -57,3 +57,14 @@ describe('MemoryStorage', () => {
     expect(await s.exists('audio')).toBe(true);
   });
 });
+
+describe('writeBlob', () => {
+  it('creates the folder and overwrites the same name', async () => {
+    const s = new MemoryStorage();
+    await s.writeBlob('exports/a.png', new Blob(['one']));
+    expect(await s.exists('exports')).toBe(true);
+    await s.writeBlob('exports/a.png', new Blob(['two']));
+    expect(await s.readText('exports/a.png')).toBe('two');
+    expect(await s.list('exports')).toEqual(['a.png']);
+  });
+});

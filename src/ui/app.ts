@@ -12,6 +12,9 @@ import { drawnLength } from '../timeline/ops';
 import { createEditorPanel } from './editorPanel';
 import { isTextField } from './keys';
 import { createVoiceInput } from './voiceInput';
+import { runFlowchartExport } from '../app/flowchartCommands';
+import { rasterizeSvg } from './rasterize';
+import { createFlowchartView } from './flowchartView';
 import { openSettingsDialog } from './settingsDialog';
 import { applySettings } from '../app/settingsCommands';
 import { formatTime } from './timeFormat';
@@ -189,7 +192,41 @@ export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions
   const zoomEl = document.createElement('div');
   zoomEl.className = 'transport__zoom';
   transport.append(playBtn, timeEl, zoomEl);
-  left.append(timeline.el, transport);
+  const flowchart = createFlowchartView(store, {
+    openClip,
+    exportFlowchart: () => void runFlowchartExport(store, editor, () => actions.saveDraft(), rasterizeSvg),
+  });
+
+  const tabs = document.createElement('nav');
+  tabs.className = 'tabs';
+  tabs.setAttribute('role', 'tablist');
+  let timelineScroll = 0;
+  function showTab(tab: 'timeline' | 'flowchart') {
+    const chart = tab === 'flowchart';
+    if (chart === timeline.el.hidden) return;
+    // A hidden viewport can lose its scroll position, so remember it.
+    if (chart) timelineScroll = timeline.viewport.scrollLeft;
+    timeline.el.hidden = chart;
+    transport.hidden = chart;
+    if (chart) flowchart.show();
+    else {
+      flowchart.hide();
+      timeline.render();
+      timeline.viewport.scrollLeft = timelineScroll;
+    }
+    for (const b of tabs.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.tab === tab));
+  }
+  for (const [tab, label] of [['timeline', '時間軸'], ['flowchart', '流程圖']] as const) {
+    const b = document.createElement('button');
+    b.className = 'tabs__tab';
+    b.dataset.tab = tab;
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(tab === 'timeline'));
+    b.textContent = label;
+    b.addEventListener('click', () => showTab(tab));
+    tabs.append(b);
+  }
+  left.append(tabs, timeline.el, transport, flowchart.el);
 
   body.append(left, editorEl);
 
@@ -267,6 +304,7 @@ export function mountApp(root: HTMLElement, store: AppStore, actions: AppActions
       player.destroy();
       editor.destroy();
       timeline.destroy();
+      flowchart.destroy();
     },
   };
 }

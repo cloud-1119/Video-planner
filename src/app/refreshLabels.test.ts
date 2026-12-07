@@ -15,7 +15,7 @@ describe('refreshClipInfo', () => {
     const path = store.state.project.clips[0].mdPath;
     await s.writeText(path, writeMd(await s.readText(path), { title: '副歌爆發', body: '# x\n' }));
     await refreshClipInfo(store);
-    expect(store.state.clipInfo[id]).toEqual({ label: 'S01 副歌爆發', missing: false });
+    expect(store.state.clipInfo[id]).toEqual({ label: 'S01 副歌爆發', missing: false, summary: { scene: null, effect: null, transition: null } });
     (s as unknown as { files: Map<string, unknown> }).files.delete(path);
     await refreshClipInfo(store);
     expect(store.state.clipInfo[id].missing).toBe(true);

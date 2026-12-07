@@ -1,5 +1,6 @@
-import { NotFoundError } from '../storage/storage';
 import { buildScript, renderScriptJson, renderScriptMd } from '../script/build';
+import { readClipFiles } from './clipFiles';
+import { exportFlowchartMmd, type FlowchartResult } from './flowchartMmd';
 import { errMsg } from './projectCommands';
 import { saveAll, type EditorLike, type SaveAllResult } from './saveShortcut';
 import type { AppStore } from './store';
@@ -15,17 +16,7 @@ export async function exportScripts(store: AppStore): Promise<ExportResult> {
   try {
     // Snapshot: clips added while the files are being read must not show up as missing.
     const project = structuredClone(store.state.project);
-    const files = Object.fromEntries(
-      await Promise.all(
-        project.clips.map(async (c): Promise<[string, string | null]> => [
-          c.mdPath,
-          await store.storage.readText(c.mdPath).catch((e) => {
-            if (e instanceof NotFoundError) return null;
-            throw e;
-          }),
-        ]),
-      ),
-    );
+    const files = await readClipFiles(store, project);
     const data = buildScript(project, files);
     await store.storage.writeText(SCRIPT_MD_PATH, renderScriptMd(data));
     await store.storage.writeText(SCRIPT_JSON_PATH, renderScriptJson(data));
@@ -45,15 +36,17 @@ export function exportNotice(r: { clips: number; missing: number }): string {
 /** Save button / Ctrl+S: save everything, then refresh the scripts unless the project write failed. */
 export async function saveAndExport(
   store: AppStore, editor: EditorLike,
-): Promise<{ save: SaveAllResult; script: ExportResult | null }> {
+): Promise<{ save: SaveAllResult; script: ExportResult | null; flowchart: FlowchartResult | null }> {
   const save = await saveAll(store, editor);
-  return { save, script: save.project === false ? null : await exportScripts(store) };
+  if (save.project === false) return { save, script: null, flowchart: null };
+  const script = await exportScripts(store);
+  return { save, script, flowchart: await exportFlowchartMmd(store) };
 }
 
 /** "匯出 AI 腳本": a draft is saved into a folder first, then save + export + a result message. */
 export async function runExport(store: AppStore, editor: EditorLike, saveDraft: () => Promise<boolean>): Promise<void> {
   if (store.draft && !(await saveDraft())) return;
-  const { save, script } = await saveAndExport(store, editor);
-  // A failed storyboard save already shows its own message; don't cover it.
-  if (script?.ok && save.storyboard !== 'failed') store.notify(exportNotice(script));
+  const { save, script, flowchart } = await saveAndExport(store, editor);
+  // A failed storyboard save or flowchart write already shows its own message; don't cover it.
+  if (script?.ok && flowchart?.ok && save.storyboard !== 'failed') store.notify(exportNotice(script));
 }

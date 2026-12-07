@@ -195,3 +195,15 @@ body {
 .settings__field textarea { min-height: 72px; resize: vertical; }
 .settings__error { color: var(--neon); }
 .settings__error:empty { display: none; }
+
+/* ---------- tabs and flowchart ---------- */
+.shell__left > [hidden] { display: none; }
+.tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--track-border); }
+.tabs__tab { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--code-text); opacity: 0.6; padding: 6px 14px; font: 500 13px var(--font-head); cursor: pointer; }
+.tabs__tab[aria-selected="true"] { opacity: 1; border-bottom-color: var(--mint); }
+.flowchart { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.flowchart__bar { display: flex; justify-content: flex-end; padding: 8px 12px; border-bottom: 1px solid var(--track-border); }
+.flowchart__canvas { flex: 1; overflow: auto; user-select: none; }
+.flowchart__canvas svg { display: block; }
+.flowchart__canvas [data-clip-id] { cursor: pointer; }
+.flowchart__canvas [data-selected] rect { stroke: var(--code-text); stroke-width: 3; }

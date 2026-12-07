@@ -52,7 +52,7 @@ describe('openProject', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.store.state.project.clips[0]).toMatchObject({ start: 12.4, end: 31 });
-    expect(r.store.state.clipInfo.c1).toEqual({ label: 'S01 前奏', missing: false });
+    expect(r.store.state.clipInfo.c1).toEqual({ label: 'S01 前奏', missing: false, summary: { scene: null, effect: null, transition: null } });
   });
 
   // spectra-scenario: project-workspace / Reject an invalid project file

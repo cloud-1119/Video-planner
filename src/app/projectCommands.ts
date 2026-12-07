@@ -1,8 +1,7 @@
 import { newId } from '../model/id';
 import { PROJECT_FILE, parseProject, serializeProject, type Project } from '../model/project';
 import { DEFAULT_SETTINGS } from '../model/settings';
-import { parseMd } from '../md/frontmatter';
-import { clipLabel } from '../md/label';
+import { nodeInfoFromText } from '../flowchart/model';
 import { DEFAULT_TEMPLATE, TEMPLATE_PATH } from '../md/template';
 import type { ProjectStorage } from '../storage/storage';
 import { AppStore, type ClipRuntime } from './store';
@@ -49,12 +48,8 @@ export async function refreshClipInfo(store: AppStore): Promise<void> {
   const entries = await Promise.all(
     store.state.project.clips.map(async (clip): Promise<[string, ClipRuntime]> => {
       const fileName = clip.mdPath.split('/').pop() ?? clip.mdPath;
-      try {
-        const parsed = parseMd(await store.storage.readText(clip.mdPath));
-        return [clip.id, { label: clipLabel(parsed, fileName), missing: false }];
-      } catch {
-        return [clip.id, { label: fileName.replace(/\.md$/i, ''), missing: true }];
-      }
+      const text = await store.storage.readText(clip.mdPath).catch(() => null);
+      return [clip.id, nodeInfoFromText(text, fileName)];
     }),
   );
   store.patch({ clipInfo: Object.fromEntries(entries) });
